@@ -1,0 +1,10 @@
+---
+import Layout from "../layouts/Layout.astro";
+import AlunaApp from "../presentation/AlunaApp";
+import MultimodalSearch from "../components/MultimodalSearch.astro";
+---
+<Layout>
+  <AlunaApp client:load>
+    <MultimodalSearch />
+  </AlunaApp>
+</Layout>

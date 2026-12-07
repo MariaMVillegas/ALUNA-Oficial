@@ -1,0 +1,19 @@
+/* ALUNA: compositor de publicaciones anónimas */
+.live-panel .wall-composer {gap: 12px; padding: clamp(.75rem, 2vw, 1rem); border: 1px solid var(--color-line); border-radius: var(--aluna-radius); background: var(--color-page);}
+.wall-composer textarea {min-width:0; min-height:90px; resize:vertical; padding:12px; font:inherit;}
+.wall-composer-tools {display:flex; flex-wrap:wrap; gap:12px; align-items:center;}
+.wall-anonymous {display:inline-flex; gap:5px; align-items:center;}
+.wall-anonymous,.wall-count {font-size:.875rem; color:var(--color-muted);}
+.wall-anonymous {padding:.25rem .6rem; border-radius:999px; background:var(--color-lavender); color:var(--color-primary-deep); font-weight:800;}
+.live-panel .wall-composer :is(textarea, select) {background:var(--color-surface);}
+.live-panel .wall-send {display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-left:auto; min-height:44px; padding:10px 18px; background:#7057f5; color:white; border-color:#7057f5; transition:background .18s,transform .18s,box-shadow .18s;}
+.live-panel .wall-send[data-wall-state="idle"]:hover {background:#5841cf; transform:translateY(-2px);}
+.live-panel .wall-send[data-wall-state="pending"] {background:#8175c6 !important; border-color:#8175c6 !important; opacity:1; cursor:wait; color:white !important;}
+.live-panel .wall-send[data-wall-state="success"] {background:#147d70 !important; border-color:#147d70 !important; color:white !important; animation:wall-confirm .75s ease-out;}
+.live-panel .wall-send[data-wall-state="error"] {background:#b91c1c !important; border-color:#b91c1c !important; color:white !important;}
+.wall-spinner {animation:wall-spin .8s linear infinite;}
+.wall-result {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}
+@keyframes wall-spin {to {transform:rotate(360deg);}}
+@keyframes wall-confirm {0% {box-shadow:0 0 0 0 #35b9a8aa;} 55% {box-shadow:0 0 0 5px #35b9a855,0 0 0 10px #35b9a825;} 100% {box-shadow:0 0 0 12px transparent;}}
+@media(max-width:600px){.wall-composer-tools{padding-left:0}.live-panel .wall-send{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.live-panel .wall-send,.wall-spinner{animation:none;transition:none;transform:none}}

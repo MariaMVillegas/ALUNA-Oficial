@@ -1,0 +1,57 @@
+import { repo } from "../infrastructure/repository.js";
+import * as s from "../domain/schemas.js";
+import { z } from "zod";
+import { transaction } from "../infrastructure/database.js";
+import { sqlDate } from "../infrastructure/security.js";
+import { ensure } from "../domain/errors.js";
+
+const limaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" });
+export const wellbeing = {
+  moods: (u) => repo.execute("wellbeing_1", [u.id]),
+  addMood(u, input) {
+    const mood = s.mood.parse(input);
+    return transaction(async (db) => {
+      // Serializa los registros del mismo usuario, incluso desde distintas pestañas.
+      await repo.query("SELECT id FROM users WHERE id=? FOR UPDATE", [u.id], db);
+      const now = new Date();
+      const start = Date.parse(`${limaDay.format(now)}T00:00:00-05:00`);
+      const [existing] = await repo.query(
+        "SELECT id FROM moods WHERE user_id=? AND created_at>=? AND created_at<? LIMIT 1",
+        [u.id, sqlDate(start), sqlDate(start + 86400000)], db,
+      );
+      ensure(!existing, 409, "Ya registraste tu estado de ánimo hoy. Puedes volver a registrarlo mañana.");
+      return repo.create("moods", { user_id: u.id, ...mood, created_at: sqlDate(now.getTime()) }, db);
+    });
+  },
+  activities: (u) => repo.execute("wellbeing_2", [u.id]),
+  async complete(u, input) {
+    const activity = z
+      .enum([
+        "Respirar conscientemente",
+        "Caminar",
+        "Tomar agua",
+        "Pausa de descanso",
+      ])
+      .parse(input.activity);
+    return repo.create("activity_completions", {
+      user_id: u.id,
+      activity,
+      day: new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Lima",
+      }).format(new Date()),
+    });
+  },
+  questionnaires: (u) => repo.execute("wellbeing_3", [u.id]),
+  answer: (u, input) =>
+    repo.create("questionnaires", {
+      user_id: u.id,
+      answers: JSON.stringify(
+        z.array(z.number().int().min(0).max(3)).length(8).parse(input.answers),
+      ),
+    }),
+  notifications: (u) => repo.execute("wellbeing_4", [u.id]),
+  async read(u, id) {
+    s.uuid.parse(id);
+    await repo.execute("wellbeing_5", [id, u.id]);
+  },
+};

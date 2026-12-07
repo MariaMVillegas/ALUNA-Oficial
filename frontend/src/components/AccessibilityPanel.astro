@@ -1,0 +1,240 @@
+---
+import { Accessibility, BookOpen, ChevronDown, Circle, Eye, Focus, Keyboard, Minus, Moon, MousePointer2, Palette, Plus, RotateCcw, Sun, Type, X } from "lucide-react";
+import ColorVisionFilters from "./ColorVisionFilters.astro";
+
+const colorVisionOptions = [
+  ["deuteranomaly", "Deuteranomalía"],
+  ["protanomaly", "Protanomalía"],
+  ["deuteranopia", "Deuteranopia"],
+  ["protanopia", "Protanopia"],
+];
+---
+
+<ColorVisionFilters />
+<button
+  type="button"
+  class="accessibility-trigger"
+  data-accessibility-trigger
+  aria-label="Accesibilidad"
+  aria-haspopup="dialog"
+  aria-controls="aluna-accessibility"
+  aria-expanded="false"
+>
+  <Accessibility aria-hidden="true" />
+</button>
+
+<dialog id="aluna-accessibility" class="accessibility-panel" aria-labelledby="accessibility-title">
+  <header class="accessibility-heading">
+    <span class="accessibility-icon"><Accessibility aria-hidden="true" /></span>
+    <h2 id="accessibility-title">Accesibilidad</h2>
+  </header>
+  <div class="accessibility-controls">
+    <fieldset>
+      <legend>Idioma</legend>
+      <div class="accessibility-grid">
+        <button type="button" class="min-w-fit" lang="es-PE" data-language="es" aria-pressed="true" autofocus>Español</button>
+        <button type="button" class="min-w-fit" lang="qu-PE" data-language="qu" aria-pressed="false">Qhichwa</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Tamaño de texto</legend>
+      <div class="accessibility-grid">
+        <button type="button" class="min-w-fit" data-text-size="1"><Plus aria-hidden="true" /><span>Aumentar texto</span></button>
+        <button type="button" class="min-w-fit" data-text-size="-1"><Minus aria-hidden="true" /><span>Reducir texto</span></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Aspecto visual</legend>
+      <div class="accessibility-grid">
+        <button type="button" class="min-w-fit" data-appearance="high" aria-pressed="false"><Circle aria-hidden="true" /><span>Alto contraste</span></button>
+        <button type="button" class="min-w-fit" data-appearance="negative" aria-pressed="false"><Circle aria-hidden="true" fill="currentColor" /><span>Contraste negativo</span></button>
+        <button type="button" class="min-w-fit" data-appearance="light" aria-pressed="true"><Sun aria-hidden="true" /><span>Fondo claro</span></button>
+        <button type="button" class="min-w-fit" data-appearance="dark" aria-pressed="false"><Moon aria-hidden="true" /><span>Modo oscuro</span></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Filtros de color</legend>
+      <div class="accessibility-grid">
+        <button type="button" class="min-w-fit" data-color="gray" aria-pressed="false"><Eye aria-hidden="true" /><span>Escala de grises</span></button>
+        <button type="button" class="min-w-fit" data-color="saturated" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2v20" /></svg><span>Saturación</span>
+        </button>
+        <details class="accessibility-wide accessibility-cvd" data-color-vision-options>
+          <summary>
+            <Palette aria-hidden="true" /><span>Filtro Daltonismo</span><ChevronDown aria-hidden="true" className="accessibility-cvd-arrow" />
+          </summary>
+          <div class="accessibility-grid">
+            {colorVisionOptions.map(([value, label]) => (
+              <button type="button" data-color={value} aria-pressed="false">{label}</button>
+            ))}
+            <button type="button" class="accessibility-wide" data-color="none" aria-pressed="true">Sin filtro</button>
+          </div>
+        </details>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Fuentes y lectura</legend>
+      <div class="accessibility-grid">
+        <button type="button" data-font="readable" aria-pressed="false"><Type aria-hidden="true" /><span>Fuente legible</span></button>
+        <button type="button" data-font="dyslexic" aria-pressed="false"><BookOpen aria-hidden="true" /><span>Fuente dislexia</span></button>
+        <button type="button" data-assist="focus" aria-pressed="false"><Focus aria-hidden="true" /><span>Modo enfoque</span></button>
+        <button type="button" data-assist="reader" aria-pressed="false"><Keyboard aria-hidden="true" /><span>Lector con Tabulador</span></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Navegación</legend>
+      <div class="accessibility-grid">
+        <button type="button" data-assist="cursor" aria-pressed="false"><MousePointer2 aria-hidden="true" /><span>Cursor grande</span></button>
+      </div>
+    </fieldset>
+    <p class="accessibility-status" role="status" data-accessibility-status></p>
+    <button type="button" class="accessibility-reset" data-accessibility-reset><RotateCcw aria-hidden="true" /><span>Restablecer</span></button>
+  </div>
+  <form method="dialog">
+    <button type="submit" class="accessibility-close"><X aria-hidden="true" /><span>Cerrar accesibilidad</span></button>
+  </form>
+</dialog>
+
+<script>
+  import type { Language } from "../i18n";
+  import { createLocalizer } from "../i18n/localize-dom";
+  import { createTabReader } from "../scripts/tab-reader";
+
+  type Appearance = "light" | "dark" | "high" | "negative";
+  type Color = (typeof colorModes)[number];
+  type Font = "default" | "readable" | "dyslexic";
+  type Assist = "focus" | "reader" | "cursor";
+  type Preferences = {
+    language: Language;
+    appearance: Appearance;
+    color: Color;
+    font: Font;
+    zoom: number;
+  } & Record<Assist, boolean>;
+
+  const zoomLevels = [90, 100, 110, 120, 135] as const;
+  const colorModes = ["none", "gray", "saturated", "deuteranomaly", "protanomaly", "deuteranopia", "protanopia"] as const;
+  const defaults: Preferences = {
+    language: "es",
+    appearance: "light",
+    color: "none",
+    font: "default",
+    zoom: 100,
+    focus: false,
+    reader: false,
+    cursor: false,
+  };
+  const storageKey = "aluna.accessibility";
+  const panel = document.querySelector<HTMLDialogElement>("#aluna-accessibility")!;
+  const root = document.documentElement;
+  const buttons = [...panel.querySelectorAll("button")];
+  const colorVisionOptions = panel.querySelector<HTMLDetailsElement>("[data-color-vision-options]")!;
+  const status = panel.querySelector<HTMLElement>("[data-accessibility-status]")!;
+  const reader = createTabReader();
+  const localize = createLocalizer();
+
+  function loadPreferences(): Preferences {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<Preferences> | null;
+      if (!saved) return { ...defaults };
+      return {
+        language: saved.language === "qu" ? "qu" : "es",
+        appearance: saved.appearance && ["light", "dark", "high", "negative"].includes(saved.appearance)
+          ? saved.appearance : defaults.appearance,
+        color: colorModes.find((mode) => mode === saved.color) ?? defaults.color,
+        font: saved.font === "readable" || saved.font === "dyslexic" ? saved.font : defaults.font,
+        zoom: zoomLevels.find((level) => level === saved.zoom) ?? defaults.zoom,
+        focus: saved.focus === true,
+        reader: saved.reader === true && reader.available,
+        cursor: saved.cursor === true,
+      };
+    } catch {
+      return { ...defaults };
+    }
+  }
+
+  const preferences = loadPreferences();
+  colorVisionOptions.open = !["none", "gray", "saturated"].includes(preferences.color);
+  let activeTrigger: HTMLButtonElement | null = null;
+  let currentLanguage: Language | undefined;
+
+  function applyPreferences() {
+    root.dataset.appearance = preferences.appearance;
+    root.dataset.colorFilter = preferences.color;
+    root.dataset.readingFont = preferences.font;
+    root.toggleAttribute("data-focus-mode", preferences.focus);
+    root.toggleAttribute("data-large-cursor", preferences.cursor);
+    reader.setEnabled(preferences.reader);
+    root.classList.toggle("theme-dark", preferences.appearance === "dark");
+    root.style.setProperty("--aluna-text-scale", `${preferences.zoom}%`);
+    for (const button of buttons) {
+      const { language, appearance, color, textSize, font, assist } = button.dataset;
+      if (language || appearance || color || font || assist) {
+        const selected = language === preferences.language || appearance === preferences.appearance
+          || color === preferences.color || font === preferences.font || (assist && preferences[assist as Assist]);
+        button.setAttribute("aria-pressed", String(Boolean(selected)));
+      } else if (textSize) {
+        button.disabled = textSize === "1"
+          ? preferences.zoom >= zoomLevels[zoomLevels.length - 1]
+          : preferences.zoom <= zoomLevels[0];
+      }
+    }
+    if (currentLanguage !== preferences.language) {
+      currentLanguage = preferences.language;
+      localize(currentLanguage);
+    }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(preferences));
+    } catch {
+      // Settings still apply when browser storage is unavailable.
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const trigger = event.target.closest<HTMLButtonElement>("[data-accessibility-trigger]");
+    if (!trigger || panel.open) return;
+    activeTrigger = trigger;
+    status.textContent = "";
+    trigger.setAttribute("aria-expanded", "true");
+    panel.showModal();
+  });
+  panel.addEventListener("close", () => {
+    activeTrigger?.setAttribute("aria-expanded", "false");
+    if (activeTrigger?.isConnected) activeTrigger.focus();
+    activeTrigger = null;
+  });
+  panel.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("button");
+    if (!button || button.disabled) return;
+    const { language, appearance, color, textSize, font, assist } = button.dataset;
+    status.textContent = "";
+    if (language) preferences.language = language as Language;
+    else if (appearance) preferences.appearance = appearance as Appearance;
+    else if (color) preferences.color = preferences.color === color ? "none" : color as Color;
+    else if (font) preferences.font = preferences.font === font ? "default" : font as Font;
+    else if (assist === "focus" || assist === "cursor") preferences[assist] = !preferences[assist];
+    else if (assist === "reader") {
+      if (!reader.available) {
+        status.textContent = "Este navegador no admite el lector con Tabulador.";
+        return;
+      }
+      preferences.reader = !preferences.reader;
+      if (preferences.reader) {
+        status.textContent = reader.hasLocalVoice()
+          ? "Lector activado. Pulsa Tab para escuchar el control enfocado."
+          : "No hay una voz local disponible en este dispositivo.";
+      }
+    } else if (button.hasAttribute("data-accessibility-reset")) {
+      Object.assign(preferences, defaults);
+      status.textContent = "Preferencias de accesibilidad restablecidas.";
+    }
+    else if (textSize) {
+      const index = zoomLevels.findIndex((level) => level === preferences.zoom);
+      preferences.zoom = zoomLevels[index + Number(textSize)] ?? preferences.zoom;
+    } else return;
+    applyPreferences();
+  });
+
+  applyPreferences();
+</script>

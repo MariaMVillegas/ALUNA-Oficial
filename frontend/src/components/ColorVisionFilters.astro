@@ -1,0 +1,36 @@
+<svg class="color-vision-definitions" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- RGB correction = I + C(I - S), using the Machado et al. model for S.
+         The anomaly presets use severity 0.5 and the anopia presets use 1.0.
+         Redirection follows the protan/deutan axes in Chromium Color Enhancement.
+         Rows preserve neutral grays. Alpha is passed through unchanged. -->
+    <filter id="aluna-cvd-deuteranomaly" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="
+        1.325322 -0.454984 0.129662 0 0
+        0 1 0 0 0
+        -0.116774 0.125506 0.991268 0 0
+        0 0 0 1 0" />
+    </filter>
+    <filter id="aluna-cvd-protanomaly" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="
+        1 0 0 0 0
+        0.28657 0.677982 0.035448 0 0
+        0.386849 -0.458898 1.072049 0 0
+        0 0 0 1 0" />
+    </filter>
+    <filter id="aluna-cvd-deuteranopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="
+        1.436619 -0.631397 0.194778 0 0
+        0 1 0 0 0
+        -0.184239 0.186309 0.99793 0 0
+        0 0 0 1 0" />
+    </filter>
+    <filter id="aluna-cvd-protanopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="
+        1 0 0 0 0
+        0.478897 0.476911 0.044192 0 0
+        0.597282 -0.688692 1.09141 0 0
+        0 0 0 1 0" />
+    </filter>
+  </defs>
+</svg>

@@ -1,0 +1,272 @@
+.student-appointments .aluna-page-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .875rem;
+}
+
+.student-appointments .aluna-page-intro h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.student-appointment-tabs { margin-bottom: var(--aluna-gap); }
+.student-appointment-tabs button {
+  min-height: 44px;
+  padding: .5rem clamp(.5rem, 2vw, 1rem);
+  font-size: .875rem;
+}
+.student-appointment-tabs button:hover { background: var(--color-lavender) !important; }
+
+.student-appointment-stack,
+.student-booking {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+}
+.student-appointment-stack { display: grid; gap: 1rem; }
+.student-appointment {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--aluna-radius);
+  background: var(--color-surface);
+}
+.student-appointment-featured {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-line));
+  box-shadow: 0 14px 36px rgb(112 87 245 / 10%);
+}
+.student-appointment-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .875rem;
+}
+.student-appointment-person { display: flex; gap: .75rem; align-items: center; min-width: 0; }
+.student-appointment-person h3 { margin-bottom: .35rem; font: 600 1rem/1.35 var(--font-title); }
+.student-appointment-schedule {
+  display: grid;
+  gap: .45rem;
+  padding: .75rem .875rem;
+  border-radius: .75rem;
+  background: var(--color-page);
+  color: var(--color-muted);
+  font-size: .875rem;
+}
+.student-appointment-schedule p { display: flex; align-items: center; gap: .5rem; }
+.student-appointment-schedule svg { flex: none; color: var(--color-primary-deep); }
+.student-appointment .live-actions button:not([data-feedback]),
+.student-appointments .student-appointment-refresh:not([data-feedback]) {
+  min-height: 44px;
+  width: fit-content;
+  border: 1px solid var(--color-line);
+  border-radius: .75rem;
+  padding: .55rem .875rem;
+  background: var(--color-surface);
+  color: var(--color-primary-deep);
+  font-weight: 800;
+}
+.student-appointment .live-actions button:not([data-feedback], :disabled):hover,
+.student-appointments .student-appointment-refresh:not([data-feedback]):hover { background: var(--color-lavender); }
+
+.student-appointments .disclosure-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 44px;
+  padding: .75rem 1rem;
+  color: var(--color-primary-deep);
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+}
+.student-appointments .disclosure-section > summary::-webkit-details-marker { display: none; }
+.student-appointments .disclosure-section[open] > summary svg { transform: rotate(180deg); }
+.student-disclosure-body { display: grid; gap: .75rem; padding: .875rem; border-top: 1px solid var(--color-line); }
+.student-calendar-month { width: 100%; table-layout: fixed; text-align: center; font-size: .875rem; }
+.student-calendar-month caption { padding-bottom: .5rem; color: var(--color-ink); font-weight: 800; text-align: start; text-transform: capitalize; }
+.student-calendar-month th { padding: .45rem 0; color: var(--color-muted); }
+.student-calendar-month td { padding: .2rem 0; }
+.student-calendar-month td > span { display: inline-grid; place-items: center; width: min(100%, 2rem); aspect-ratio: 1; border-radius: 50%; }
+.student-calendar-month .has-appointment { background: var(--color-lavender); color: var(--color-primary-deep); font-weight: 800; }
+.student-calendar-list { display: grid; gap: .6rem; }
+.student-calendar-list li { display: flex; align-items: center; gap: .75rem; font-size: .875rem; }
+
+.student-booking-schedule:not([hidden]) { display: grid; gap: 1rem; }
+.student-booking .appointment-picker { padding: .875rem; border: 1px solid var(--color-line); border-radius: .875rem; }
+.student-booking .appointment-picker legend { padding-inline: .3rem; color: var(--color-primary-deep); }
+.student-appointments .student-booking .appointment-calendar { flex-wrap: wrap; }
+.student-appointments .student-booking .appointment-calendar button { min-width: 3rem; }
+
+.professional-directory {
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+
+.directory-toolbar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto;
+  align-items: center;
+  width: min(100%, 42rem);
+  margin-inline: auto;
+  padding: .4rem .65rem;
+  border: 1px solid var(--color-line);
+  border-radius: 2rem;
+  background: var(--color-surface);
+  box-shadow: var(--aluna-shadow);
+}
+.directory-toolbar input:not([type="checkbox"]), .directory-toolbar select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: .65rem;
+  padding: .4rem .55rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: .875rem;
+}
+.directory-search { min-width: 0; display: flex; align-items: center; gap: .25rem; padding-inline-start: .4rem; color: var(--color-muted); }
+.directory-search svg { flex: none; }
+.directory-service { min-width: 0; border-inline-start: 1px solid var(--color-line); padding-inline: .35rem; }
+.directory-filters { position: relative; }
+.directory-filters summary, .directory-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .35rem;
+  color: var(--color-primary-deep);
+  font-size: .875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.directory-filters summary { padding-inline: .55rem; list-style: none; }
+.directory-filters summary::-webkit-details-marker { display: none; }
+.directory-filters > div {
+  position: absolute;
+  inset: calc(100% + .6rem) 0 auto auto;
+  width: min(17rem, calc(100vw - 3rem));
+  display: grid;
+  gap: .7rem;
+  padding: .85rem;
+  border: 1px solid var(--color-line);
+  border-radius: .875rem;
+  background: var(--color-surface);
+  box-shadow: var(--aluna-feature-shadow);
+  font-size: .875rem;
+}
+.directory-filters > div input[type="checkbox"] { accent-color: var(--color-primary); }
+
+.directory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
+.directory-card, .directory-profile, .directory-agenda {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 1px solid var(--color-line);
+  border-radius: clamp(1rem, 2vw, 1.5rem);
+  background: var(--color-surface);
+}
+.directory-card { display: grid; gap: .85rem; box-shadow: var(--aluna-shadow); }
+.directory-identity { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.directory-identity > div { min-width: 0; }
+.directory-identity h2, .directory-profile h3, .directory-agenda h3 { font: 600 clamp(1rem, 2vw, 1.25rem)/1.35 var(--font-title); }
+.directory-specialty { color: var(--color-muted); margin-top: .25rem; }
+.directory-portrait {
+  display: grid;
+  place-items: center;
+  width: clamp(4rem, 9vw, 7rem);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: .9rem;
+  background: linear-gradient(145deg, var(--color-lavender), var(--color-blue-soft));
+  color: var(--color-primary-deep);
+  font: 600 clamp(1.2rem, 3vw, 2rem)/1 var(--font-title);
+}
+img.directory-portrait { object-fit: cover; }
+.directory-description { margin-top: .4rem; white-space: pre-wrap; line-height: 1.65; }
+.directory-description-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--color-muted); font-size: .9rem; }
+.directory-headline {
+  border-inline-start: 3px solid var(--color-primary);
+  border-radius: .35rem .75rem .75rem .35rem;
+  background: var(--color-lavender);
+  padding: .65rem .85rem;
+  color: var(--color-primary-deep);
+  font: 500 .9rem/1.5 var(--font-title);
+}
+.directory-profile .directory-headline { margin-top: 1rem; padding: 1rem; font-size: 1.05rem; }
+.directory-link { width: fit-content; text-align: start; }
+.directory-link:hover { text-decoration: underline; }
+.directory-license { color: var(--color-muted); font-size: .875rem; }
+.directory-license strong { color: var(--color-ink); }
+.directory-card-agenda {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem .875rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--color-line);
+  font-size: .875rem;
+}
+.directory-card-agenda > div > span { display: block; color: var(--color-muted); }
+.directory-modality-icons, .directory-no-slots { display: flex; gap: .45rem; align-items: center; }
+.directory-modality-icons { color: var(--color-primary-deep); margin-top: .2rem; }
+.directory-no-slots { color: var(--color-muted); font-size: .875rem; }
+
+.directory-profile-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr); align-items: start; gap: clamp(1rem, 2.5vw, 1.75rem); }
+.directory-profile .directory-portrait { width: clamp(4rem, 13vw, 10rem); }
+.directory-profile .directory-identity h2 { font-size: clamp(1.25rem, 3vw, 1.9rem); }
+.directory-profile-information { margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--color-line); }
+.directory-profile-information dl { display: flex; flex-wrap: wrap; gap: .85rem 1.5rem; margin-top: .85rem; }
+.directory-profile-information dt { color: var(--color-muted); font-size: .875rem; }
+.directory-profile-information dd { font-weight: 800; }
+.directory-agenda { display: grid; gap: .85rem; background: color-mix(in srgb, var(--color-lavender) 36%, var(--color-surface)); }
+.directory-agenda form, .directory-sessions { min-width: 0; display: grid; gap: .85rem; }
+.directory-agenda legend { padding: 0; margin-bottom: .4rem; font-weight: 800; }
+.directory-agenda input[name="motive"] {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--color-muted) 38%, var(--color-line));
+  border-radius: .75rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: .55rem .75rem;
+}
+.directory-sessions p { margin-bottom: .3rem; color: var(--color-muted); font-size: .875rem; }
+.directory-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.directory-chips button {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary-deep);
+  font-size: .875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.directory-chips button[aria-pressed="true"] { background: var(--color-primary-deep); border-color: var(--color-primary-deep); color: var(--color-surface); }
+.directory-chips button small { font-weight: 600; }
+.directory-agenda form > button { width: 100%; }
+
+@media (max-width: 48rem) {
+  .directory-grid, .directory-profile-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 35rem) {
+  .directory-toolbar { grid-template-columns: minmax(0, 1fr) auto; border-radius: 1rem; }
+  .directory-search { grid-column: 1 / -1; }
+  .directory-service { border-inline-start: 0; }
+}
+
+@media (max-width: 40rem) {
+  .student-appointment-schedule { width: 100%; }
+  .student-appointments .aluna-page-intro > button { width: 100%; }
+}

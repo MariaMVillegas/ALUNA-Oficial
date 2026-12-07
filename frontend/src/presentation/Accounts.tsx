@@ -1,0 +1,233 @@
+import { useState } from "react";
+import { accountService } from "../application/services";
+import { useAction, useLoad } from "../application/hooks";
+import type { Role, User } from "../domain/models";
+import { Panel, Field, Feedback, Empty, Confirm, StatusBadge } from "./ui";
+export function Accounts({ role }: { role: Role }) {
+  const professional = role === "professional";
+  const list = useLoad(() => accountService.list(role), [role]),
+    action = useAction();
+  const [editing, setEditing] = useState<User | null>(null),
+    [show, setShow] = useState(false),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [confirm, setConfirm] = useState<{ user: User; remove: boolean } | null>(
+      null,
+    );
+  async function save(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.currentTarget));
+    if (
+      await action.run(async () => {
+        if (professional) {
+          if (editing) {
+            await accountService.update(editing.id, d);
+          } else {
+            const result = await accountService.create({ ...d, role });
+            setShow(false);
+            await list.reload();
+            if (!result.delivered)
+              throw Error("La cuenta fue creada. El envío falló. Usa Reenviar invitación para reintentar.");
+            return;
+          }
+          await list.reload();
+          return;
+        }
+        if (!editing && d.password !== d.confirm)
+          throw Error("Las contraseñas no coinciden.");
+        if (editing)
+          await accountService.update(editing.id, {
+            name: d.name,
+            email: d.email,
+          });
+        else
+          await accountService.create({
+            name: d.name,
+            email: d.email,
+            password: d.password,
+            role,
+          });
+        await list.reload();
+      })
+    ) {
+      setShow(false);
+      setEditing(null);
+    }
+  }
+  const rows =
+    list.data?.filter(
+      (u) =>
+        [u.name, u.email, u.specialty, u.license].join(" ").toLowerCase().includes(query.trim().toLowerCase()) &&
+        (filter === "all" || String(u.accessEnabled) === filter),
+    ) || [];
+  return (
+    <Panel title={professional ? "Gestión de profesionales" : "Gestión de cuentas"}>
+      <Feedback state={list} />
+      <Feedback state={action} />
+      <div className="live-actions">
+        <button className="aluna-button-primary"
+          onClick={() => {
+            setEditing(null);
+            setShow(!show);
+          }}
+        >
+          {professional ? "Invitar profesional" : "Crear cuenta"}
+        </button>
+        <input
+          className="live-input"
+          placeholder="Buscar nombre o correo"
+          aria-label="Buscar cuenta"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Filtrar estado"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="all">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+      </div>
+      {show && (
+        <form key={editing?.id || "new"} onSubmit={save}>
+          {professional ? <div className="auth-field-grid">
+            <Field label="Nombres">
+              <input name="firstName" autoComplete="given-name" maxLength={60} required defaultValue={editing?.firstName} />
+            </Field>
+            <Field label="Apellidos">
+              <input name="lastName" autoComplete="family-name" maxLength={59} required defaultValue={editing?.lastName} />
+            </Field>
+            <Field label="Celular de Perú (+51)">
+              <input name="phone" type="tel" autoComplete="tel" required defaultValue={editing?.phone} />
+            </Field>
+            <Field label="Especialidad">
+              <input name="specialty" minLength={2} maxLength={120} required defaultValue={editing?.specialty} />
+            </Field>
+            <Field label="Colegiatura">
+              <input name="license" minLength={2} maxLength={60} required defaultValue={editing?.license} />
+            </Field>
+          </div> : <Field label="Nombre completo">
+            <input name="name" required defaultValue={editing?.name} />
+          </Field>}
+          <Field label="Correo">
+            <input
+              name="email"
+              type="email"
+              required
+              defaultValue={editing?.email}
+            />
+          </Field>
+          {!editing && !professional && (
+            <>
+              <Field label="Contraseña permanente">
+                <input
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  maxLength={128}
+                  required
+                  autoComplete="new-password"
+                />
+              </Field>
+              <Field label="Confirmar contraseña">
+                <input
+                  name="confirm"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                />
+              </Field>
+            </>
+          )}
+          <div className="live-actions">
+            <button className="aluna-button-primary" disabled={action.busy}>{action.busy ? "Procesando…" : professional && !editing ? "Crear y enviar invitación" : "Guardar"}</button>
+            <button type="button" onClick={() => setShow(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      <div className="live-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Correo</th>
+              {professional && <th>Credenciales</th>}
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td>
+                <td>{u.email}</td>
+                {professional && <td>{[u.specialty, u.license].filter(Boolean).join(" · ") || "Pendientes"}</td>}
+                <td>
+                  <StatusBadge status={u.accessEnabled ? "active" : "inactive"} label={
+                    u.demo ? (u.active ? "Demo local activo" : "Demo local inactivo") :
+                    !u.emailVerified ? "Correo pendiente" :
+                      professional && !u.approved ? "Pendiente de aprobación" :
+                        u.accessEnabled ? "Activo" : "Inactivo"} />
+                </td>
+                <td>
+                  <div className="live-actions">
+                    {(!professional || u.accessEnabled || u.emailVerified || u.demo) &&
+                      <button onClick={() => setConfirm({ user: u, remove: false })}>
+                        {u.accessEnabled ? "Desactivar" : professional && !u.approved && !u.demo ? "Aprobar y activar" : u.active && !professional ? "Desactivar" : "Activar"}
+                      </button>}
+                    {professional && u.invitationPending &&
+                      <button disabled={action.busy} onClick={() => void action.run(async () => {
+                        const result = await accountService.resendInvite(u.id);
+                        if (!result.delivered) throw Error("No pudimos enviar la invitación. Inténtalo más tarde.");
+                      }, "Invitación enviada.")}>Reenviar invitación</button>}
+                    <button
+                      onClick={() => {
+                        setEditing(u);
+                        setShow(true);
+                      }}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      onClick={() => setConfirm({ user: u, remove: true })}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Empty items={rows} />
+      <button onClick={() => list.reload({ feedback: true })}>Actualizar</button>
+      {confirm && (
+        <Confirm
+          busy={action.busy}
+          error={action.error}
+          message={professional && !confirm.remove && !confirm.user.approved && !confirm.user.demo
+            ? `Confirma que comprobaste la especialidad y colegiatura de ${confirm.user.name} antes de habilitar el acceso clínico.`
+            : `¿Deseas ${confirm.remove ? "eliminar" : confirm.user.active ? "desactivar" : "activar"} la cuenta de ${confirm.user.name}?`}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() =>
+            void action.run(async () => {
+              if (confirm.remove) await accountService.remove(confirm.user.id);
+              else
+                await accountService.update(confirm.user.id, {
+                  active: professional ? !confirm.user.accessEnabled : !confirm.user.active,
+                  ...(professional && !confirm.user.accessEnabled ? { approveProfessional: true } : {}),
+                });
+              setConfirm(null);
+              await list.reload();
+            })
+          }
+        />
+      )}
+    </Panel>
+  );
+}
