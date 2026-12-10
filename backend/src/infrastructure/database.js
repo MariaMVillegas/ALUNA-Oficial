@@ -9,6 +9,13 @@ export const pool = mysql.createPool({
   timezone: "Z",
   dateStrings: true,
   charset: "utf8mb4",
+    ...(process.env.DB_SSL === "true" ? {
+    ssl: {
+      ca: process.env.DB_SSL_CA,
+      rejectUnauthorized: true,
+      verifyIdentity: true,
+    },
+  } : {}),
 });
 // Aplicar UTC a cada conexión del pool, también a las creadas después del arranque.
 pool.on("connection", (connection) => {
