@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./wall-composer.css";
-import { StoryPlayer, storyCover } from "./StoryPlayer";
+import { StoryPlayer, storyAudioUrl, storyCover } from "./StoryPlayer";
 import { Play, Heart, Lock, Check, LoaderCircle, XCircle, MessageCircle, Flag, BookOpen, Search } from "lucide-react";
 import { dataService, currentUser } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
@@ -313,7 +313,7 @@ export function Content({
             <Field label="Subir audio desde tu computadora (MP3)">
               <input name="audio" type="file" accept=".mp3,audio/mpeg" disabled={action.busy} required={!edit?.url} />
               <small>Selecciona un archivo MP3 de hasta 30 MB. {edit?.url ? "Si no seleccionas otro archivo, se conservará el audio actual." : ""}</small>
-              {edit?.url && <audio controls preload="none" src={String(edit.url)} />}
+              {edit?.url && <audio controls preload="none" src={storyAudioUrl(edit.url)} />}
             </Field>
           ) : (
             <Field label="Enlace opcional">

@@ -18,16 +18,21 @@ export interface User {
   license?: string;
   hasPhoto?: boolean;
 }
-export interface DirectoryProfessional extends Pick<User, "id" | "name" | "specialty" | "license"> {
+export interface ProfessionalInformation {
   professionalDescription?: string | null;
   professionalHeadline?: string | null;
+  professionalEducation?: string | null;
+  professionalExperience?: string | null;
+  professionalCareAreas?: string | null;
+}
+export interface DirectoryProfessional extends Pick<User, "id" | "name" | "specialty" | "license">, ProfessionalInformation {
   photoVersion?: string | null;
 }
 export interface Row {
   id: string;
   [key: string]: any;
 }
-export interface MyAccount extends User {
+export interface MyAccount extends User, ProfessionalInformation {
   professionalDescription: string;
   professionalHeadline: string;
   photo: string | null;

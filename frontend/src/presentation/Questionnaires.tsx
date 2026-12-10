@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { ClipboardList, LockKeyhole } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, Badge, Button, Card, Checkbox, ListGroup, Progress, Radio, Select } from "flowbite-react";
+import { ArrowLeft, ArrowRight, Brain, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Clock3, House, LayoutGrid, LockKeyhole, Play, UsersRound, type LucideIcon } from "lucide-react";
 import {
   evaluationService as service, type StudentEvaluations, type Submission, type Version, type Question, type Answer,
 } from "../application/evaluations";
 import { useAction, useLoad } from "../application/hooks";
 import { dateLabel, questions as originalQuestions } from "../domain/models";
-import { Panel, Feedback, Empty, Field, Confirm, StatusBadge } from "./ui";
+import { Panel, Feedback, Confirm, StatusBadge } from "./ui";
 import { parseDateTime } from "../i18n/formats";
+import "./student-questionnaires.css";
 
 const originalTitle = "Cuestionario de bienestar";
 const baseVersion = "00000000-0000-4000-8000-000000000018";
@@ -60,7 +62,7 @@ function answerText(question: Question, value: Answer) {
   return value;
 }
 
-export function QuestionControl({ question, value, change, name }: { question: Question; value: Answer; change: (value: Answer) => void; name: string }) {
+export function QuestionControl({ question, value, change, name, student = false }: { question: Question; value: Answer; change: (value: Answer) => void; name: string; student?: boolean }) {
   if (question.type === "short" || question.type === "long") {
     const props = { "aria-label": question.text, value: typeof value === "string" ? value : "", maxLength: question.type === "short" ? 250 : 1600,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change(e.target.value.trim() ? e.target.value : null) };
@@ -70,17 +72,46 @@ export function QuestionControl({ question, value, change, name }: { question: Q
     ? Array.from({ length: (question.max ?? 5) - (question.min ?? 1) + 1 }, (_, i) => ({ answer: i + (question.min ?? 1), label: String(i + (question.min ?? 1)) }))
     : question.type === "boolean" ? [{ answer: true, label: "Sí" }, { answer: false, label: "No" }]
     : (question.options ?? []).map((label, i) => ({ label, answer: i }));
-  return <div className="evaluation-options">{choices.map((choice, i) => <label key={i}>
-    <input type={question.type === "multiple" ? "checkbox" : "radio"} name={name}
-      checked={question.type === "multiple" ? Array.isArray(value) && value.includes(i) : choice.answer === value}
-      onChange={() => {
+  const multiple = question.type === "multiple";
+  const Control = multiple ? Checkbox : Radio;
+  return <div className="evaluation-options">{choices.map((choice, i) => {
+    const props = {
+      name,
+      checked: multiple ? Array.isArray(value) && value.includes(i) : choice.answer === value,
+      onChange: () => {
         if (question.type !== "multiple") return change(choice.answer);
         const selected = Array.isArray(value) ? value : [];
         const next = selected.includes(i) ? selected.filter((n) => n !== i) : [...selected, i];
         change(next.length ? next : null);
-      }} />
-    <span>{choice.label}</span>
-  </label>)}</div>;
+      },
+    };
+    return <label key={i}>
+      {student ? <Control className="student-question-choice" {...props} /> : <input type={multiple ? "checkbox" : "radio"} {...props} />}
+      <span>{choice.label}</span>
+    </label>;
+  })}</div>;
+}
+
+const cardTheme = { root: { children: "student-questionnaire-card-body" } };
+
+function QuestionnaireHeading({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description?: string }) {
+  return <header className="student-questionnaire-heading">
+    <span className="student-questionnaire-icon"><Icon aria-hidden="true" /></span>
+    <div><h2>{title}</h2>{description && <p>{description}</p>}</div>
+  </header>;
+}
+
+function QuestionnaireStatus({ label, complete = false, closed = false }: { label: string; complete?: boolean; closed?: boolean }) {
+  return <Badge className="student-questionnaire-badge" data-status={complete ? "complete" : closed ? "closed" : "pending"}>
+    {label}
+  </Badge>;
+}
+
+function QuestionnaireEmpty({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <div className="student-questionnaire-empty">
+    <span className="student-questionnaire-icon"><Icon aria-hidden="true" /></span>
+    <p>{children}</p>
+  </div>;
 }
 
 function Wizard({ item, close, reload }: { item: Submission; close: () => void; reload: () => Promise<void> }) {
@@ -109,32 +140,44 @@ function Wizard({ item, close, reload }: { item: Submission; close: () => void; 
     }, finish ? "Evaluación enviada." : "Avance guardado.");
     if (ok && finish) await reload();
   };
-  if (finished) return <Panel title="Evaluación completada"><p>Tu evaluación quedó registrada. Puedes consultarla en tu historial.</p><button onClick={close}>Volver al historial</button></Panel>;
-  return <Panel title={evaluationTitle(item)} className="evaluation-wizard">
+  if (finished) return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
+    <QuestionnaireHeading icon={CircleCheck} title="Evaluación completada" />
+    <Alert color="success" className="student-questionnaire-success" role="status">Tu evaluación quedó registrada. Puedes consultarla en tu historial.</Alert>
+    <Button type="button" className="student-questionnaire-primary" onClick={close}>Volver al historial</Button>
+  </Card>;
+  return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
+    <QuestionnaireHeading icon={ClipboardList} title={evaluationTitle(item)} />
     <p>{general ? "Participar es voluntario. Al enviar el cuestionario, el equipo profesional activo de ALUNA podrá consultar tus respuestas." : "Participar es voluntario. Tu evaluación solo se comparte si autorizas el acceso."}</p>
     <Feedback state={action} />
-    <div className="wellbeing-progress"><span>Pregunta {step + 1} de {questions.length}</span>
-      <progress aria-label="Preguntas respondidas" value={answered} max={questions.length} /><span>{answered}/{questions.length}</span>
+    <div className="student-questionnaire-progress">
+      <div><strong><span>Pregunta</span> {step + 1}/{questions.length}</strong><span>{answered}/{questions.length}</span></div>
+      <Progress progress={answered * 100 / questions.length} textLabel="Preguntas respondidas"
+        aria-valuenow={answered} aria-valuemin={0} aria-valuemax={questions.length}
+        theme={{ base: "student-questionnaire-progress-track", color: { default: "student-questionnaire-progress-fill" } }} />
     </div>
     <fieldset key={step} className="evaluation-question">
       <legend tabIndex={-1} ref={prompt}>{current.text} {current.required === false && <small>Opcional</small>}</legend>
-      <QuestionControl name="evaluation-answer" question={current} value={answers[step]} change={(next) => setAnswers(answers.map((value, index) => index === step ? next : value))} />
+      <QuestionControl student name="evaluation-answer" question={current} value={answers[step]} change={(next) => setAnswers(answers.map((value, index) => index === step ? next : value))} />
     </fieldset>
     {!general && step === questions.length - 1 && <label className="evaluation-consent">
-      <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+      <Checkbox className="student-question-choice" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
       <span>Autorizo a <strong>{item.creator_name}</strong> a consultar este envío. Puedo revocar el acceso desde el historial.</span>
     </label>}
-    <div className="live-actions">
-      <button disabled={step === 0 || action.busy} onClick={() => setStep(step - 1)}>Anterior</button>
-      {step < questions.length - 1
-        ? <button className="aluna-button-primary" disabled={(current.required !== false && answers[step] === null) || action.busy} onClick={() => void save(false, step + 1)}>Siguiente</button>
-        : <button className="aluna-button-primary" disabled={!finishedRequired || action.busy} onClick={() => setConfirm(true)}>Finalizar</button>}
-      <button disabled={action.busy} onClick={() => void save(false)}>Guardar avance</button>
-      <button disabled={action.busy} onClick={() => { void reload(); close(); }}>Volver al historial</button>
+    <div className="student-questionnaire-wizard-actions">
+      <div>
+        <Button type="button" className="student-questionnaire-secondary" disabled={step === 0 || action.busy} onClick={() => setStep(step - 1)}><ArrowLeft aria-hidden="true" />Anterior</Button>
+        {step < questions.length - 1
+          ? <Button type="button" className="student-questionnaire-primary" disabled={(current.required !== false && answers[step] === null) || action.busy} onClick={() => void save(false, step + 1)}>Siguiente<ArrowRight aria-hidden="true" /></Button>
+          : <Button type="button" className="student-questionnaire-primary" disabled={!finishedRequired || action.busy} onClick={() => setConfirm(true)}>Finalizar</Button>}
+      </div>
+      <div>
+        <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => void save(false)}>Guardar avance</Button>
+        <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => { void reload(); close(); }}>Volver al historial</Button>
+      </div>
     </div>
     {confirm && <Confirm message={general ? "¿Enviar la evaluación al equipo profesional activo de ALUNA?" : consent ? "¿Enviar la evaluación y compartir sus respuestas con el destinatario indicado?" : "¿Enviar la evaluación sin compartir tus respuestas?"}
       busy={action.busy} error={action.error} onCancel={() => setConfirm(false)} onConfirm={() => void save(true)} />}
-  </Panel>;
+  </Card>;
 }
 
 export function InitialQuestionnaire({ navigate }: { navigate: (page: string) => void }) {
@@ -192,52 +235,99 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
   const catalog = result?.catalog.filter((v) => (!category || v.category === category) &&
     (!filter || (candidate(result, v)?.state ?? "pending") === filter)) ?? [];
   const history = result?.history.filter((row) => !row.creator_name && (!category || (row.category ?? "Bienestar emocional") === category) && (!filter || row.state === filter)) ?? [];
-  return <Panel title="Cuestionarios">
-    <p>Registra tu bienestar a tu ritmo. Estos cuestionarios no generan diagnósticos.</p>
+  return <section className="student-questionnaires" aria-labelledby="student-questionnaires-title">
+    <header className="student-questionnaire-hero">
+      <nav aria-label="Ruta de navegación">
+        <button type="button" onClick={() => navigate("Inicio")}><House aria-hidden="true" />Inicio</button>
+        <ChevronRight aria-hidden="true" />
+        <span aria-current="page">Cuestionarios</span>
+      </nav>
+      <div className="student-questionnaire-intro">
+        <span className="student-questionnaire-icon"><ClipboardList aria-hidden="true" /></span>
+        <div>
+          <h2 id="student-questionnaires-title">Cuestionarios</h2>
+          <p>Registra tu bienestar a tu ritmo. Estos cuestionarios no generan diagnósticos.</p>
+          <p>Conócete mejor, reflexiona sobre tus emociones y hábitos de bienestar.</p>
+        </div>
+      </div>
+      <img src="/aluna/activity.png" width="336" height="162" alt="" />
+    </header>
     <Feedback state={data} /><Feedback state={action} />
-    <div className="live-actions">
-      <Field label="Categoría"><select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Todas</option>{categories.map((name) => <option key={name} value={name}>{name}</option>)}</select></Field>
-      <Field label="Estado"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Completado</option></select></Field>
+    <div className="student-questionnaire-filters">
+      <label><LayoutGrid aria-hidden="true" /><span>Categoría</span>
+        <Select className="student-questionnaire-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">Todas</option>{categories.map((name) => <option key={name} value={name}>{name}</option>)}
+        </Select>
+      </label>
+      <label><ClipboardCheck aria-hidden="true" /><span>Estado</span>
+        <Select className="student-questionnaire-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Completado</option>
+        </Select>
+      </label>
     </div>
-    <h3>Cuestionarios generales</h3>
-    {!data.loading && !data.error && <Empty items={catalog} message="No hay cuestionarios para este filtro." />}
-    {catalog.map((v) => {
-      const saved = result && candidate(result, v);
-      return <article className="live-row evaluation-catalog" key={v.id}>
-        <strong><ClipboardList size={17} aria-hidden="true" /> {v.title}</strong><p>{v.description}</p>
-        <StatusBadge status={saved?.state === "submitted" ? "completed" : "pending"} label={saved?.state === "submitted" ? "Completado" : saved ? "En progreso" : "Pendiente"} />
-        <button disabled={action.busy} onClick={() => {
-          if (saved?.state === "draft") select(saved.id);
-          else void action.run(async () => { const draft = await service.start(v.id); await data.reload(); select(draft.id); }, "Cuestionario iniciado.");
-        }}>{saved?.state === "draft" ? "Continuar" : saved ? "Responder nuevamente" : "Iniciar"}</button>
-      </article>;
-    })}
-    <h3>Historial</h3>
-    {!data.loading && !data.error && <Empty items={history} />}
-    {history.map((row) => <article className="live-row evaluation-history" key={row.id}>
-      <strong>{evaluationTitle(row)}</strong><small>{when(row)}</small>
-      <StatusBadge status={row.state === "draft" ? "pending" : "completed"} label={row.state === "draft" ? "En progreso" : "Completado"} />
-      <button onClick={() => select(row.id)}>{row.state === "draft" ? "Continuar" : "Consultar evaluación"}</button>
-    </article>)}
-    <h3>Formularios asignados por profesionales</h3>
-    {result && <Empty items={result.assignedForms} message="Todavía no tienes formularios asignados." />}
-    {result?.assignedForms.map((form) => {
-      const completed = form.response_state === "submitted";
-      const closed = form.state !== "published" || !!(form.deadline && parseDateTime(form.deadline).getTime() <= Date.now());
-      return <article className="live-row evaluation-history" key={form.recipient_id}>
-        <strong>{form.title}</strong><p>{form.description}</p>
-        <p translate="no">{form.creator_name}</p><p>Asignado: {dateLabel(form.assigned_at)}</p>
-        {form.deadline && <p>Fecha límite: {dateLabel(form.deadline)}</p>}
-        <StatusBadge status={completed ? "completed" : "pending"} label={completed ? "Respondido" : closed ? "Cerrado" : form.response_state === "draft" ? "En progreso" : "Pendiente"} />
-        <button disabled={action.busy || (closed && !completed)} onClick={() => {
-          if (form.submission_id) select(form.submission_id);
-          else void action.run(async () => {
-            const started = await service.start(form.id);
-            await data.reload();
-            select(started.id);
-          }, "Formulario iniciado.");
-        }}>{completed ? "Ver mis respuestas" : form.response_state === "draft" ? "Continuar" : "Responder"}</button>
-      </article>;
-    })}
-  </Panel>;
+    <Card theme={cardTheme} className="student-questionnaire-card">
+      <QuestionnaireHeading icon={ClipboardList} title="Cuestionarios disponibles" description="Explora y completa los cuestionarios para conocer tu bienestar." />
+      {!data.loading && !data.error && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>No hay cuestionarios para este filtro.</QuestionnaireEmpty>}
+      {catalog.map((v) => {
+        const saved = result && candidate(result, v);
+        const count = fromJSON<Question[]>(v.questions).length;
+        const Icon = v.family_id === baseVersion ? Brain : ClipboardList;
+        return <article className="student-questionnaire-catalog" key={v.id}>
+          <span className="student-questionnaire-icon"><Icon aria-hidden="true" /></span>
+          <div className="student-questionnaire-summary">
+            <h3>{v.title}</h3><p>{v.description}</p>
+            <div className="student-questionnaire-meta">
+              <QuestionnaireStatus complete={saved?.state === "submitted"} label={saved?.state === "submitted" ? "Completado" : saved ? "En progreso" : "Pendiente"} />
+              <span>{count} <span>{count === 1 ? "pregunta" : "preguntas"}</span></span>
+            </div>
+          </div>
+          <Button type="button" className="student-questionnaire-primary" disabled={action.busy} onClick={() => {
+            if (saved?.state === "draft") select(saved.id);
+            else void action.run(async () => { const draft = await service.start(v.id); await data.reload(); select(draft.id); }, "Cuestionario iniciado.");
+          }}><Play aria-hidden="true" />{saved?.state === "draft" ? "Continuar" : saved ? "Responder nuevamente" : "Iniciar"}</Button>
+        </article>;
+      })}
+    </Card>
+    <div className="student-questionnaire-columns">
+      <Card theme={cardTheme} className="student-questionnaire-card">
+        <QuestionnaireHeading icon={Clock3} title="Historial" description="Revisa los cuestionarios que ya completaste." />
+        {!data.loading && !data.error && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>Todavía no hay registros.</QuestionnaireEmpty>}
+        {history.length > 0 && <ListGroup className="student-questionnaire-list">{history.map((row) => <li className="student-questionnaire-record" key={row.id}>
+          <span className="student-questionnaire-icon"><ClipboardCheck aria-hidden="true" /></span>
+          <div className="student-questionnaire-summary">
+            <h3>{evaluationTitle(row)}</h3><p>{when(row)}</p>
+            <QuestionnaireStatus complete={row.state !== "draft"} label={row.state === "draft" ? "En progreso" : "Completado"} />
+          </div>
+          <Button type="button" className="student-questionnaire-secondary" onClick={() => select(row.id)}>
+            {row.state === "draft" ? "Continuar" : "Consultar evaluación"}<ChevronRight aria-hidden="true" />
+          </Button>
+        </li>)}</ListGroup>}
+      </Card>
+      <Card theme={cardTheme} className="student-questionnaire-card">
+        <QuestionnaireHeading icon={UsersRound} title="Formularios asignados por profesionales" description="Cuestionarios que te ha compartido tu profesional." />
+        {result?.assignedForms.length === 0 && <QuestionnaireEmpty icon={ClipboardCheck}>Todavía no tienes formularios asignados.</QuestionnaireEmpty>}
+        {!!result?.assignedForms.length && <ListGroup className="student-questionnaire-list">{result.assignedForms.map((form) => {
+          const completed = form.response_state === "submitted";
+          const closed = form.state !== "published" || !!(form.deadline && parseDateTime(form.deadline).getTime() <= Date.now());
+          return <li className="student-questionnaire-record" key={form.recipient_id}>
+            <span className="student-questionnaire-icon"><ClipboardList aria-hidden="true" /></span>
+            <div className="student-questionnaire-summary">
+              <h3>{form.title}</h3><p>{form.description}</p>
+              <p translate="no">{form.creator_name}</p><p>Asignado: {dateLabel(form.assigned_at)}</p>
+              {form.deadline && <p>Fecha límite: {dateLabel(form.deadline)}</p>}
+              <QuestionnaireStatus complete={completed} closed={closed} label={completed ? "Respondido" : closed ? "Cerrado" : form.response_state === "draft" ? "En progreso" : "Pendiente"} />
+            </div>
+            <Button type="button" className="student-questionnaire-secondary" disabled={action.busy || (closed && !completed)} onClick={() => {
+              if (form.submission_id) select(form.submission_id);
+              else void action.run(async () => {
+                const started = await service.start(form.id);
+                await data.reload();
+                select(started.id);
+              }, "Formulario iniciado.");
+            }}>{completed ? "Ver mis respuestas" : form.response_state === "draft" ? "Continuar" : "Responder"}</Button>
+          </li>;
+        })}</ListGroup>}
+      </Card>
+    </div>
+  </section>;
 }

@@ -1,10 +1,10 @@
 # API REST de ALUNA
 
-Base local: `http://localhost:3000/api`.
+Base local: `http://localhost:3003/api`.
 
 Respuestas de éxito: `{ "data": ... }`. Errores: `{ "error": "mensaje" }`.
 
-La autenticación utiliza cookie `aluna_session`, HttpOnly. En el navegador el cliente usa `credentials: "include"`. En Postman conserva la cookie que recibes al iniciar sesión. Para POST, PUT, PATCH y DELETE envía `Origin: http://localhost:3003`. Para cuerpos JSON añade `Content-Type: application/json`.
+La autenticación utiliza cookie `aluna_session`, HttpOnly. En el navegador el cliente usa `credentials: "include"`. En Postman conserva la cookie que recibes al iniciar sesión. Para POST, PUT, PATCH y DELETE envía `Origin: http://localhost:4321`. Para cuerpos JSON añade `Content-Type: application/json`.
 
 ## Autenticación
 
@@ -34,7 +34,7 @@ La autenticación utiliza cookie `aluna_session`, HttpOnly. En el navegador el c
 | POST | /users | Admin: profesional con `{role:"professional",firstName,lastName,email,phone,specialty,license}`; otros roles con `{name,email,password,role,active:true}`. |
 | PATCH | /users/:id | Admin: edita contacto y credenciales. Para la primera habilitación profesional, envía `{active:true,approveProfessional:true}` tras comprobar la colegiatura. |
 | POST | /users/:id/resend-invite | Admin: reenvía la invitación de un profesional pendiente. Devuelve `{delivered}`. |
-| DELETE | /users/:id | Admin: baja lógica y revocación de sesiones |
+| DELETE | /users/:id | Admin: eliminación definitiva. Devuelve 409 si la cuenta tiene registros sujetos a conservación |
 | GET | /audit | Admin: últimas 200 operaciones |
 
 Una verificación pendiente devuelve `{pending:true,email,verificationToken,delivered,expiresAt,resendAt}`. Los tiempos son milisegundos Unix. `delivered:true` significa que el servidor SMTP aceptó el correo. Configuración y migración en [Acceso y verificación de correo](onboarding.md).
@@ -129,7 +129,7 @@ Inicia sesión y conserva su cookie. Después:
 
 ```http
 POST /api/users
-Origin: http://localhost:3003
+Origin: http://localhost:4321
 Content-Type: application/json
 Cookie: aluna_session=TOKEN_DE_TU_SESION
 ```

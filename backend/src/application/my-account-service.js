@@ -10,9 +10,19 @@ import { requireMail, sendVerification } from "../infrastructure/mail.js";
 import { digest, token, verifyPassword } from "../infrastructure/security.js";
 import { publicUser } from "./auth-service.js";
 
+const professionalColumns = {
+  professionalDescription: "professional_description",
+  professionalHeadline: "professional_headline",
+  professionalEducation: "professional_education",
+  professionalExperience: "professional_experience",
+  professionalCareAreas: "professional_care_areas",
+};
 const update = profile.pick({ name: true, phone: true, career: true }).partial().extend({
   professionalDescription: z.string().trim().max(500, "La descripción admite hasta 500 caracteres.").optional(),
   professionalHeadline: z.string().trim().max(120, "La frase admite hasta 120 caracteres.").optional(),
+  professionalEducation: z.string().trim().max(1200).optional(),
+  professionalExperience: z.string().trim().max(1200).optional(),
+  professionalCareAreas: z.string().trim().max(1000).optional(),
   photo: z.string().min(4).max(2796204).regex(/^[A-Za-z0-9+/]+={0,2}$/).nullable().optional(),
 }).strict();
 const emailRequest = z.object({ email: credentials.shape.email, currentPassword: z.string().min(1).max(128) });
@@ -28,11 +38,11 @@ async function lockedUser(id, db) {
 }
 
 async function account(user, db) {
-  const [extra] = await repo.query("SELECT professional_description,professional_headline,photo FROM account_profiles WHERE user_id=?", [user.id], db);
+  const [extra] = await repo.query("SELECT * FROM account_profiles WHERE user_id=?", [user.id], db);
   return {
     ...publicUser({ ...user, has_photo: !!extra?.photo }),
-    professionalDescription: user.role === "professional" ? extra?.professional_description ?? "" : "",
-    professionalHeadline: user.role === "professional" ? extra?.professional_headline ?? "" : "",
+    ...Object.fromEntries(Object.entries(professionalColumns).map(([key, column]) =>
+      [key, user.role === "professional" ? extra?.[column] ?? "" : ""])),
     photo: extra?.photo?.toString("base64") ?? null,
   };
 }
@@ -53,25 +63,22 @@ export const myAccount = {
     return account(user);
   },
   async save(id, input) {
-    const { professionalDescription, professionalHeadline, photo, ...basic } = update.parse(input);
+    const { name, phone, career, photo, ...professionalFields } = update.parse(input);
     const image = parseAccountPhoto(photo);
     return transaction(async (db) => {
       const user = await lockedUser(id, db);
       const professional = user.role === "professional";
-      ensure(professional || (professionalDescription === undefined && professionalHeadline === undefined),
+      ensure(professional || Object.keys(professionalFields).length === 0,
         403, "Solo los profesionales pueden editar esos campos.");
-      if (professional) delete basic.name;
+      const basic = Object.fromEntries(Object.entries({ name: professional ? undefined : name, phone, career })
+        .filter(([, value]) => value !== undefined));
       await repo.update("users", id, basic, db);
-      if (image !== undefined || professionalDescription !== undefined || professionalHeadline !== undefined) {
+      const changes = Object.entries(professionalFields).map(([key, value]) => [professionalColumns[key], value]);
+      if (image !== undefined) changes.push(["photo", image]);
+      if (changes.length) {
         await repo.query("INSERT IGNORE INTO account_profiles (user_id) VALUES (?)", [id], db);
-        const fields = [];
-        const values = [];
-        for (const [field, value] of [["professional_description", professionalDescription], ["professional_headline", professionalHeadline], ["photo", image]]) {
-          if (value === undefined) continue;
-          fields.push(`${field}=?`);
-          values.push(value);
-        }
-        await repo.query(`UPDATE account_profiles SET ${fields.join(",")} WHERE user_id=?`, [...values, id], db);
+        const fields = changes.map(([column]) => `${column}=?`);
+        await repo.query(`UPDATE account_profiles SET ${fields.join(",")} WHERE user_id=?`, [...changes.map(([, value]) => value), id], db);
       }
       return account({ ...user, ...basic }, db);
     });

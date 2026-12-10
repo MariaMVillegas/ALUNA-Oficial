@@ -5,6 +5,7 @@ import { app } from "../src/app.js";
 import { pool } from "../src/infrastructure/database.js";
 import { repo } from "../src/infrastructure/repository.js";
 import { hashPassword, digest } from "../src/infrastructure/security.js";
+import { emailVerification } from "../src/application/email-verification-service.js";
 import { startTestMailbox } from "./smtp-fixture.js";
 if (!process.env.DB_NAME?.endsWith("_test")) {
   throw new Error(
@@ -22,7 +23,7 @@ async function call(path, method = "GET", body, cookie = "", expected = 200) {
   const res = await fetch(base + path, {
     method,
     headers: {
-      Origin: process.env.FRONTEND_URL || "http://localhost:3003",
+      Origin: process.env.FRONTEND_URL || "http://localhost:4321",
       ...(body ? { "Content-Type": "application/json" } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
     },
@@ -50,6 +51,32 @@ try {
   const login = email => call("/auth/login", "POST", { email, password: pass });
   const ac = (await login(admin.email)).cookie;
   assert.ok(ac);
+  const managedEmail = `managed-admin-${suffix}@test.com`;
+  mailbox.reject(managedEmail);
+  const managed = (await call("/users", "POST", {
+    name: "Admin pendiente", email: managedEmail, role: "admin", password: pass,
+  }, ac)).data;
+  assert.equal(managed.delivered, false);
+  assert.equal(managed.accessEnabled, false);
+  assert.equal(managed.verificationToken, undefined);
+  assert.equal(mailbox.get(managedEmail), undefined);
+  const resendAdmin = `/users/${managed.id}/resend-invite`;
+  await call(resendAdmin, "POST", {}, ac, 429);
+  await repo.query("UPDATE email_verifications SET created_at=UTC_TIMESTAMP() - INTERVAL 70 SECOND WHERE email=?", [managedEmail]);
+  mailbox.accept(managedEmail);
+  assert.equal((await call(resendAdmin, "POST", {}, ac)).data.delivered, true);
+  const { invitation: adminToken, code: adminCode } = mailbox.get(managedEmail);
+  assert.ok(adminToken && adminCode);
+  const managedLogin = await login(managedEmail);
+  assert.equal(managedLogin.cookie, undefined);
+  assert.equal(managedLogin.data.verificationToken, adminToken);
+  const adminChallenge = await emailVerification.status({ verificationToken: adminToken });
+  assert.equal(adminChallenge.requiresPassword, false);
+  assert.equal(adminChallenge.delivered, true);
+  const adminVerification = { verificationToken: adminToken, code: adminCode };
+  assert.deepEqual(await emailVerification.verify(adminVerification), { verified: true });
+  await assert.rejects(emailVerification.verify(adminVerification), { status: 400 });
+  assert.ok((await login(managedEmail)).cookie);
   await call("/users?role=student", "GET", null, "", 401);
   const registration = {
     firstName: "  María   José ", lastName: "D’Ávila-Ríos",
@@ -235,7 +262,7 @@ try {
       fetch(base + "/appointments", {
         method: "POST",
         headers: {
-          Origin: process.env.FRONTEND_URL || "http://localhost:3003",
+          Origin: process.env.FRONTEND_URL || "http://localhost:4321",
           "Content-Type": "application/json",
           Cookie: sc,
         },

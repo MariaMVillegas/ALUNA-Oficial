@@ -1,5 +1,6 @@
-import { useState, type SubmitEvent } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, MapPin, Search, SlidersHorizontal, Video } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CalendarDays, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, Video } from "lucide-react";
+import { Tabs, TabItem, type TabsRef } from "flowbite-react";
 import type { dataService } from "../application/services";
 import type { Row } from "../domain/models";
 import { dayInLima, formatDate, formatTime, parseDateTime } from "../i18n/formats";
@@ -9,104 +10,148 @@ import { UserPortrait } from "./UserPortrait";
 
 type Professional = Awaited<ReturnType<typeof dataService.professionals>>[number];
 type LoadState<T> = { data: T | null; loading: boolean; error: string };
-type SubmitBooking = (event: SubmitEvent<HTMLFormElement>, slotId: string, clearSelection: () => void) => void;
 
 const longDate = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", timeZone: "America/Lima" });
 const modalitiesOf = (slots: Row[]) => [...new Set(slots.map((slot) => String(slot.modality)))];
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
-function Portrait({ person }: { person: Professional }) {
+export function Portrait({ person, className = "directory-portrait", src }: { person: Professional; className?: string; src?: string }) {
   const initials = person.name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("");
-  const src = person.photoVersion ? apiAsset(`/professionals/${encodeURIComponent(person.id)}/photo?v=${encodeURIComponent(person.photoVersion)}`) : undefined;
-  return <UserPortrait className="directory-portrait" initials={initials} src={src} />;
+  const publicSrc = person.photoVersion ? apiAsset(`/professionals/${encodeURIComponent(person.id)}/photo?v=${encodeURIComponent(person.photoVersion)}`) : undefined;
+  return <UserPortrait className={className} initials={initials} src={src ?? publicSrc} />;
 }
 
-function ProfessionalProfile({ person, slots, busy, back, onSubmit }: {
+export function ProfessionalProfile({ person, slots, back, onSelect, photoSrc }: {
   person: Professional;
   slots: LoadState<Row[]>;
-  busy: boolean;
   back: () => void;
-  onSubmit: SubmitBooking;
+  onSelect?: (slot?: Row) => void;
+  photoSrc?: string;
 }) {
-  const [modality, setModality] = useState("");
+  const [day, setDay] = useState("");
   const [selected, setSelected] = useState("");
-  const rows = slots.data ?? [];
-  const modalities = modalitiesOf(rows);
-  const shown = rows.filter((item) => !modality || item.modality === modality);
-  const groups = new Map<string, Row[]>();
-  for (const item of shown) {
-    const day = dayInLima(parseDateTime(item.starts_at));
-    const group = groups.get(day) ?? [];
-    group.push(item);
-    groups.set(day, group);
-  }
-  const selection = shown.find((item) => item.id === selected);
+  const [modality, setModality] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const tabsControl = useRef<TabsRef>(null);
+  useEffect(() => {
+    heading.current?.focus();
+    const active = tabs.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    if (active) active.tabIndex = 0;
+  }, []);
 
-  return <div className="professional-directory">
-    <button type="button" className="directory-link" onClick={back}><ArrowLeft size={17} aria-hidden="true" /> Volver a profesionales</button>
-    <div className="directory-profile-layout">
-      <section className="directory-profile" aria-label="Perfil profesional">
-        <div className="directory-identity">
-          <Portrait person={person} />
-          <div><h2 translate="no">{person.name}</h2>{person.specialty && <p className="directory-specialty" translate="no">{person.specialty}</p>}</div>
-        </div>
-        <div className="directory-profile-information">
-          <h3>Información profesional</h3>
-          <dl>
-            {person.specialty && <div><dt>Especialidad</dt><dd translate="no">{person.specialty}</dd></div>}
-            {person.license && <div><dt>Colegiatura</dt><dd translate="no">{person.license}</dd></div>}
-            <div><dt>Modalidades disponibles</dt><dd>{slots.loading ? "Cargando…" : slots.error ? "No se pudieron consultar" : modalities.join(" · ") || "Sin horarios publicados"}</dd></div>
-          </dl>
-        </div>
-        {person.professionalDescription && <div className="directory-profile-information">
-          <h3>Sobre mí</h3>
-          <p className="directory-description" translate="no">{person.professionalDescription}</p>
-        </div>}
-        {person.professionalHeadline && <blockquote className="directory-headline" translate="no">{person.professionalHeadline}</blockquote>}
-      </section>
-      <section className="directory-agenda">
-        <h3>Agenda con <span translate="no">{person.name}</span></h3>
-        <Feedback state={slots} />
-        {!!modalities.length && <fieldset className="directory-modality">
-          <legend>Modalidad</legend>
-          <div className="directory-chips">
-            <button type="button" aria-pressed={!modality} onClick={() => { setModality(""); setSelected(""); }}>Todas</button>
-            {modalities.map((value) => <button type="button" key={value} aria-pressed={modality === value} onClick={() => { setModality(value); setSelected(""); }}>{value}</button>)}
+  const available = (slots.data ?? []).filter((item) => item.professional_id === person.id
+    && Number.isFinite(parseDateTime(item.starts_at).getTime()));
+  const modalities = modalitiesOf(available);
+  const rows = available.filter((item) => !modality || item.modality === modality);
+  const days = new Map<string, Date>();
+  for (const row of rows) {
+    const date = parseDateTime(row.starts_at);
+    days.set(dayInLima(date), date);
+  }
+  const currentDay = days.has(day) ? day : days.keys().next().value ?? "";
+  const hours = rows.filter((item) => dayInLima(parseDateTime(item.starts_at)) === currentDay);
+  const selection = hours.find((item) => item.id === selected);
+
+  const details = (title: string, value?: string | null) => <section className="profile-text">
+    <h3>{title}</h3>
+    {value ? <p translate="no">{value}</p> : <p className="text-muted">Información aún no publicada.</p>}
+  </section>;
+
+  return <article className="specialist-profile" aria-label="Perfil del especialista">
+    <aside className="specialist-profile-sidebar booking-card">
+      <button type="button" className="booking-secondary" onClick={back}>
+        <ArrowLeft size={17} aria-hidden="true" /> {onSelect ? "Volver a profesionales" : "Volver a editar"}
+      </button>
+      <Portrait person={person} src={photoSrc} className="directory-portrait specialist-photo" />
+      <div translate="no"><strong>{person.name}</strong>{person.specialty && <p className="specialist-badge">{person.specialty}</p>}</div>
+    </aside>
+    <div className="booking-card specialist-main">
+      <header className="specialist-identity">
+        <span className="booking-hero-icon"><UserRound size={27} aria-hidden="true" /></span>
+        <div translate="no"><h2 ref={heading} tabIndex={-1}>{person.name}</h2>{person.specialty && <p>{person.specialty}</p>}</div>
+      </header>
+      <div className="specialist-content">
+        <div className="specialist-information">
+          <div className="student-appointment-tabs specialist-tabs" ref={tabs} onKeyDownCapture={(event) => {
+            if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
+            const buttons = Array.from(tabs.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+            const current = buttons.indexOf(event.target);
+            if (current < 0) return;
+            const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+              : event.key === "ArrowRight" ? (current + 1) % buttons.length
+              : event.key === "ArrowLeft" ? (current - 1 + buttons.length) % buttons.length : null;
+            if (next === null) return;
+            event.preventDefault();
+            event.stopPropagation();
+            tabsControl.current?.setActiveTab(next);
+            requestAnimationFrame(() => {
+              buttons.forEach((button, index) => { button.tabIndex = index === next ? 0 : -1; });
+              buttons[next]?.focus();
+            });
+          }}>
+            <Tabs aria-label="Información profesional" variant="underline" ref={tabsControl}>
+              <TabItem active title="Sobre mí" icon={UserRound}>
+                {details("Sobre mí", person.professionalDescription)}
+                {person.professionalHeadline && <blockquote className="directory-headline" translate="no">{person.professionalHeadline}</blockquote>}
+                {person.license && <p className="directory-license"><strong>Colegiatura</strong> <span translate="no">{person.license}</span></p>}
+              </TabItem>
+              <TabItem title="Formación" icon={GraduationCap}>
+                {details("Formación académica", person.professionalEducation)}
+                {details("Experiencia profesional", person.professionalExperience)}
+              </TabItem>
+              <TabItem title="Áreas de atención" icon={UsersRound}>
+                {details("Áreas de atención", person.professionalCareAreas)}
+              </TabItem>
+            </Tabs>
           </div>
-        </fieldset>}
-        {!slots.loading && !slots.error && <Empty items={shown} message="Este profesional no tiene horarios disponibles por ahora." />}
-        {!!shown.length && <form onSubmit={(event) => onSubmit(event, selection?.id ?? "", () => setSelected(""))}>
-          <fieldset className="directory-sessions">
-            <legend>Selecciona una sesión</legend>
-            {[...groups].map(([day, group]) => <div key={day}>
-              <p>{longDate.format(parseDateTime(group[0].starts_at))}</p>
-              <div className="directory-chips">
-                {group.map((item) => {
-                  const time = formatTime(parseDateTime(item.starts_at));
-                  return <button key={item.id} type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)} aria-label={`${time} · ${item.modality}`}>{time}{!modality && modalities.length > 1 && <small>{item.modality}</small>}</button>;
-                })}
-              </div>
-            </div>)}
-          </fieldset>
-          <Field label="Motivo de la cita"><input name="motive" maxLength={500} required /></Field>
-          <button className="aluna-button-primary" disabled={busy || slots.loading || !selection}>Agendar cita</button>
-        </form>}
-      </section>
+          <aside className="booking-privacy"><ShieldCheck size={21} aria-hidden="true" />
+            <div><strong>Confidencialidad</strong><p>Respeta la confidencialidad y las normas de convivencia de ALUNA.</p></div>
+          </aside>
+        </div>
+        <aside className="directory-agenda specialist-agenda">
+          <h3><CalendarDays size={20} aria-hidden="true" /> Disponibilidad</h3>
+          <Feedback state={slots} />
+          {!slots.loading && !slots.error && <Empty items={available} message="Este profesional no tiene horarios disponibles por ahora." />}
+          {!!modalities.length && <Field label="Modalidad">
+            <select value={modality} onChange={(event) => { setModality(event.target.value); setDay(""); setSelected(""); }}>
+              <option value="">Todas</option>
+              {modalities.map((value) => <option key={value}>{value}</option>)}
+            </select>
+          </Field>}
+          {!!days.size && <>
+            <Field label="Fecha disponible">
+              <select value={currentDay} onChange={(event) => { setDay(event.target.value); setSelected(""); }}>
+                {[...days].map(([key, date]) => <option key={key} value={key}>{longDate.format(date)}</option>)}
+              </select>
+            </Field>
+            <fieldset>
+              <legend>Horarios disponibles</legend>
+              <div className="directory-chips">{hours.map((item) => {
+                const time = formatTime(parseDateTime(item.starts_at));
+                return <button key={item.id} type="button" aria-pressed={selection?.id === item.id}
+                  onClick={() => setSelected(item.id)} aria-label={`${time} · ${item.modality}`}>{time}<small>{item.modality}</small></button>;
+              })}</div>
+            </fieldset>
+          </>}
+          <button type="button" className="aluna-button-primary" disabled={!onSelect} onClick={() => onSelect?.(selection)}>
+            <CalendarDays size={18} aria-hidden="true" /> Seleccionar profesional
+          </button>
+        </aside>
+      </div>
     </div>
-  </div>;
+  </article>;
 }
 
-export function ProfessionalDirectory({ professionals, slots, busy, onSubmit }: {
+export function ProfessionalDirectory({ professionals, slots, onProfile }: {
   professionals: LoadState<Professional[]>;
   slots: LoadState<Row[]>;
-  busy: boolean;
-  onSubmit: SubmitBooking;
+  onProfile: (person: Professional) => void;
 }) {
   const [search, setSearch] = useState("");
   const [specialty, setSpecialty] = useState("");
   const [modality, setModality] = useState("");
   const [availableOnly, setAvailableOnly] = useState(false);
-  const [profileId, setProfileId] = useState("");
   const people = professionals.data ?? [];
   const specialties = [...new Set(people.flatMap((person) => person.specialty ? [person.specialty] : []))];
   const schedules = new Map<string, Row[]>();
@@ -117,10 +162,6 @@ export function ProfessionalDirectory({ professionals, slots, busy, onSubmit }: 
     const schedule = schedules.get(item.professional_id) ?? [];
     schedule.push(item);
     schedules.set(item.professional_id, schedule);
-  }
-  const profile = people.find((person) => person.id === profileId);
-  if (profile) {
-    return <ProfessionalProfile key={profile.id} person={profile} slots={{ ...slots, data: schedules.get(profile.id) ?? [] }} busy={busy} back={() => setProfileId("")} onSubmit={onSubmit} />;
   }
   const matches = people.filter((person) => {
     const schedule = schedules.get(person.id) ?? [];
@@ -159,7 +200,7 @@ export function ProfessionalDirectory({ professionals, slots, busy, onSubmit }: 
           <div className="directory-identity">
             <Portrait person={person} />
             <div><h2 translate="no">{person.name}</h2>{person.specialty && <p className="directory-specialty" translate="no">{person.specialty}</p>}
-              <button type="button" className="directory-link" onClick={() => setProfileId(person.id)}>Ver perfil <ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="directory-link" onClick={() => onProfile(person)}>Ver perfil <ArrowRight size={16} aria-hidden="true" /></button>
             </div>
           </div>
           {person.professionalDescription && <p className="directory-description directory-description-preview" translate="no">{person.professionalDescription}</p>}
@@ -171,7 +212,7 @@ export function ProfessionalDirectory({ professionals, slots, busy, onSubmit }: 
               return <span key={value} title={value}><Icon size={18} aria-hidden="true" /><span className="sr-only">{value}</span></span>;
             })}</div></div>
             <div><span>Próxima disponibilidad</span><strong>{formatDate(parseDateTime(next.starts_at))} · {formatTime(parseDateTime(next.starts_at))}</strong></div>
-            <button type="button" className="aluna-button-primary" onClick={() => setProfileId(person.id)}>Agendar</button>
+            <button type="button" className="aluna-button-primary" onClick={() => onProfile(person)}>Agendar</button>
           </div> : !slots.loading && !slots.error && <p className="directory-no-slots"><CalendarDays size={17} aria-hidden="true" /> Sin horarios disponibles</p>}
         </article>;
       })}

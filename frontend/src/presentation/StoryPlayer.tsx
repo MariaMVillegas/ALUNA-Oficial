@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Heart, Pause, Play, Timer, Volume2, VolumeX } from 'lucide-react';
+import { apiAsset } from '../infrastructure/http';
 import type { Row } from '../domain/models';
 import { emitFeedback } from '../application/feedback';
 import './story-player.css';
@@ -9,9 +10,11 @@ const covers: Record<string, string> = {
   'El bosque tranquilo': 'bosque.jpg', 'Cielo de lavanda': 'cielo.jpg',
 };
 export const storyCover = (story: Row) => '/aluna/' + (covers[story.title] || 'bosque.jpg');
-function audioUrl(url: unknown): string | undefined {
+export function storyAudioUrl(url: unknown): string | undefined {
   if (typeof url !== 'string' || !url) return undefined;
   if (/^\/aluna\/audio\/[\w.-]+\.(mp3|wav|ogg|m4a)$/i.test(url)) return url;
+  const localUpload = /^(?:http:\/\/localhost:3000)?\/api(\/story-audio\/[\w-]+\.mp3)$/.exec(url);
+  if (localUpload) return apiAsset(localUpload[1]);
   try { const parsed = new URL(url); if (['https:', 'http:'].includes(parsed.protocol)) return parsed.href; } catch { /* invalid */ }
 }
 const clock = (s: number) => `${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
@@ -28,7 +31,7 @@ export function StoryPlayer({ story, close, favorite }: {story: Row; close: () =
   const [reading,setReading] = useState(false);
   const [message,setMessage] = useState('');
   const [failed,setFailed] = useState(false);
-  const src = audioUrl(story.url);
+  const src = storyAudioUrl(story.url);
   useEffect(() => { if(audio.current) audio.current.volume = volume; },[volume]);
   useEffect(() => { const a=audio.current; return () => { a?.pause(); }; },[]);
   useEffect(() => {

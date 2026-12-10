@@ -17,6 +17,7 @@ export function Accounts({ role }: { role: Role }) {
   async function save(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
+    const sendsActivation = !editing && (professional || role === "admin");
     if (
       await action.run(async () => {
         if (professional) {
@@ -40,15 +41,21 @@ export function Accounts({ role }: { role: Role }) {
             name: d.name,
             email: d.email,
           });
-        else
-          await accountService.create({
+        else {
+          const result = await accountService.create({
             name: d.name,
             email: d.email,
             password: d.password,
             role,
           });
+          setShow(false);
+          await list.reload();
+          if (role === "admin" && !result.delivered)
+            throw Error("La cuenta fue creada. El envío falló. Usa Reenviar activación para reintentar.");
+          return;
+        }
         await list.reload();
-      })
+      }, sendsActivation ? "Cuenta creada. El servidor de correo aceptó el mensaje de activación." : undefined)
     ) {
       setShow(false);
       setEditing(null);
@@ -179,11 +186,14 @@ export function Accounts({ role }: { role: Role }) {
                       <button onClick={() => setConfirm({ user: u, remove: false })}>
                         {u.accessEnabled ? "Desactivar" : professional && !u.approved && !u.demo ? "Aprobar y activar" : u.active && !professional ? "Desactivar" : "Activar"}
                       </button>}
-                    {professional && u.invitationPending &&
+                    {((professional && u.invitationPending) ||
+                      (role === "admin" && u.active && !u.emailVerified && !u.demo)) &&
                       <button disabled={action.busy} onClick={() => void action.run(async () => {
                         const result = await accountService.resendInvite(u.id);
-                        if (!result.delivered) throw Error("No pudimos enviar la invitación. Inténtalo más tarde.");
-                      }, "Invitación enviada.")}>Reenviar invitación</button>}
+                        if (!result.delivered) throw Error("No pudimos enviar el correo de activación. Inténtalo más tarde.");
+                      }, "Correo de activación aceptado por el servidor de correo.")}>
+                        {professional ? "Reenviar invitación" : "Reenviar activación"}
+                      </button>}
                     <button
                       onClick={() => {
                         setEditing(u);
@@ -210,9 +220,11 @@ export function Accounts({ role }: { role: Role }) {
         <Confirm
           busy={action.busy}
           error={action.error}
-          message={professional && !confirm.remove && !confirm.user.approved && !confirm.user.demo
-            ? `Confirma que comprobaste la especialidad y colegiatura de ${confirm.user.name} antes de habilitar el acceso clínico.`
-            : `¿Deseas ${confirm.remove ? "eliminar" : confirm.user.active ? "desactivar" : "activar"} la cuenta de ${confirm.user.name}?`}
+          message={confirm.remove
+            ? `¿Eliminar definitivamente la cuenta de ${confirm.user.name}? Esta acción es irreversible. Si hay registros que deban conservarse, la eliminación se bloqueará.`
+            : professional && !confirm.user.approved && !confirm.user.demo
+              ? `Confirma que comprobaste la especialidad y colegiatura de ${confirm.user.name} antes de habilitar el acceso clínico.`
+              : `¿Deseas ${(professional ? confirm.user.accessEnabled : confirm.user.active) ? "desactivar" : "activar"} la cuenta de ${confirm.user.name}?`}
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
             void action.run(async () => {

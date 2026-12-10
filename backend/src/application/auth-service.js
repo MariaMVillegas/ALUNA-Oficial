@@ -32,13 +32,13 @@ export const publicUser = (u) => ({
   accessEnabled: !!maySignIn(u),
   demo: isDemo(u),
 });
-async function session(user, remember = false) {
+async function session(user, remember, db) {
   const raw = token();
   await repo.insert("sessions", {
     token_hash: digest(raw),
     user_id: user.id,
     expires_at: sqlDate(Date.now() + (remember ? 30 : 1) * 86400000),
-  });
+  }, db);
   return { user: publicUser(user), token: raw, remember };
 }
 export const auth = {
@@ -70,7 +70,12 @@ export const auth = {
       401,
       "Correo o contraseña incorrectos. Si tienes una invitación profesional, abre el enlace de activación de tu correo.",
     );
-    if (maySignIn(user)) return session(user, data.remember);
+    if (maySignIn(user)) return transaction(async db => {
+      const [current] = await repo.execute("account_3", [user.id], db);
+      ensure(maySignIn(current) && current.email === user.email && current.password_hash === user.password_hash,
+        403, "Tu cuenta o tus credenciales cambiaron. Inicia sesión de nuevo.");
+      return session({ ...current, has_photo: user.has_photo }, data.remember, db);
+    });
     if (user.active && !user.email_verified_at && user.onboarding !== "invited")
       return emailVerification.begin(user.id, { password: data.password });
     ensure(false, 403, "Tu cuenta está inactiva o pendiente de aprobación.");
@@ -121,16 +126,20 @@ export const auth = {
       .email()
       .transform((v) => v.toLowerCase())
       .parse(input.email);
-    const [u] = await repo.execute("auth_7", [email]);
-    if (maySignIn(u)) {
+    const resetToken = await transaction(async db => {
+      const [candidate] = await repo.execute("auth_7", [email], db);
+      if (!candidate) return;
+      const [u] = await repo.execute("account_3", [candidate.id], db);
+      if (!maySignIn(u) || u.email !== candidate.email) return;
       const raw = token();
       await repo.insert("password_resets", {
         token_hash: digest(raw),
         user_id: u.id,
         expires_at: sqlDate(Date.now() + 1800000),
-      });
-      await sendReset(email, raw);
-    }
+      }, db);
+      return raw;
+    });
+    if (resetToken) await sendReset(email, resetToken);
     return {
       message: "Si la cuenta está activa, recibirás instrucciones por correo.",
     };

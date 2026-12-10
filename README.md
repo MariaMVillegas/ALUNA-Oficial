@@ -1,21 +1,9 @@
 # ALUNA | Astro 6 + Tailwind 4 + Node.js 24 + MySQL
 
 ## Inicio local (Windows / XAMPP)
-1. Inicia MySQL en XAMPP. En una instalación nueva importa `database/bd_aluna.sql` y aplica las migraciones pendientes en orden. Sobre una base existente aplica solo las que falten. La sección Mi cuenta requiere [07_my_account.sql](database/07_my_account.sql). El envío del código para cambiar el correo usa el mismo SMTP descrito en la [guía de migración y correo](docs/onboarding.md).
-2. Instala Node.js 24. En `backend`, verifica `.env` (root sin clave es solo el ejemplo local de XAMPP). Ejecuta `npm install` y `npm run dev`.
-3. En otra terminal, entra a `frontend`, ejecuta `npm install` y `npm run dev`.
-4. Abre http://localhost:3003. API: http://localhost:3000/api/health.
 
-## Cuentas ficticias para desarrollo
+1. Inicia MySQL o MariaDB. Para una instalación nueva, importa [aluna_completo.sql](database/aluna_completo.sql) antes de iniciar ALUNA. Para la base auditada que ya tiene las migraciones 04 a 07, usa [aluna_migracion_final.sql](database/aluna_migracion_final.sql) según la [guía de instalación](docs/INSTALACION_WINDOWS.md).
+2. Instala Node.js 24 y configura `backend/.env`, incluida la [configuración SMTP](docs/onboarding.md#smtp). En `backend` ejecuta `npm install`, crea el primer administrador real con `npm run admin` en una instalación nueva y ejecuta `npm run dev`.
+3. En `frontend`, ejecuta `npm install` y `npm run dev`. Abre <http://localhost:4321>. La API responde en <http://localhost:3003/api/health>.
 
-Las cuentas iniciales usan `Aluna1234!` si conservan su clave original. En `NODE_ENV=development`, estas cinco cuentas predeterminadas pueden iniciar sesión con su contraseña sin código de correo.
-
-- admin@aluna.test : admin
-- profesional1@aluna.test : professional
-- profesional2@aluna.test : professional
-- estudiante1@aluna.test : student
-- estudiante2@aluna.test : student
-
-El volcado inicial incluye perfiles, citas, horarios, publicaciones, recursos, favoritos y notificaciones de prueba. Los horarios se calculan al importar por primera vez. Usa estas cuentas exclusivamente en desarrollo.
-
-El proyecto usa arquitectura en capas. La verificación con Node 24 y MySQL se describe en la [guía de pruebas](docs/onboarding.md#pruebas).
+El proyecto usa arquitectura en capas con Express, Astro 6 y Tailwind CSS 4. Consulta la [guía de pruebas](docs/onboarding.md#pruebas).

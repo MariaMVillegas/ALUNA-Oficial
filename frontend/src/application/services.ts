@@ -6,6 +6,7 @@ export type EmailChallenge = {
   email: string;
   verificationToken: string;
   delivered: boolean;
+  requiresPassword: boolean;
   expiresAt: number;
   resendAt: number;
 };
@@ -67,7 +68,7 @@ export const accountService = {
   create: (d: unknown) => http<User & { delivered?: boolean }>("/users", "POST", d),
   resendInvite: (id: string) => http<{ delivered: boolean }>("/users/" + id + "/resend-invite", "POST", {}),
   update: (id: string, d: unknown) => http("/users/" + id, "PATCH", d),
-  remove: (id: string) => http("/users/" + id, "DELETE"),
+  remove: (id: string) => http<{ id: string; deleted: true }>("/users/" + id, "DELETE"),
 };
 // Este catálogo fija las rutas; la presentación usa operaciones de aplicación.
 export const dataService = {

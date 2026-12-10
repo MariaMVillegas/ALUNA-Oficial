@@ -49,6 +49,7 @@ export function VerificationFlow({ initial, invitation, done }: {
   }
 
   const verificationToken = challenge?.verificationToken;
+  const requiresPassword = challenge?.requiresPassword;
   const remaining = secondsLeft(challenge?.expiresAt ?? 0, now);
   const wait = secondsLeft(challenge?.resendAt ?? 0, now);
 
@@ -80,10 +81,10 @@ export function VerificationFlow({ initial, invitation, done }: {
         if (!result.delivered) throw Error("El correo se actualizó. No pudimos enviar el código. Puedes reenviarlo.");
         return "Correo actualizado. Revisa tu bandeja.";
       }
-      if (invitation && fields.password !== fields.confirmPassword) throw Error("Las contraseñas no coinciden.");
+      if (requiresPassword && fields.password !== fields.confirmPassword) throw Error("Las contraseñas no coinciden.");
       const code = digits.join("");
       if (code.length !== 6) throw Error("Ingresa los seis dígitos del código.");
-      await authService.verify({ ...fields, verificationToken, code }, !!invitation);
+      await authService.verify({ ...fields, verificationToken, code }, !!requiresPassword);
       setVerified(true);
       return "Correo verificado.";
     });
@@ -95,7 +96,7 @@ export function VerificationFlow({ initial, invitation, done }: {
       {verified ? "Correo verificado" : "Verifica tu correo electrónico"}
     </h2>
     {verified ? (
-      <p role="status">{invitation
+      <p role="status">{requiresPassword
         ? "Guardamos tu contraseña. Administración debe aprobar tus credenciales antes de habilitar tu acceso."
         : "Ya puedes iniciar sesión con tu cuenta."}</p>
     ) : challenge ? <p className="text-sm text-muted">
@@ -129,7 +130,7 @@ export function VerificationFlow({ initial, invitation, done }: {
           {remaining > 0 ? `Vence en ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`
             : "Solicita otro código para continuar."}
         </p>
-        {invitation && <>
+        {requiresPassword && <>
           <Field label="Nueva contraseña"><TextInput name="password" type={showPassword ? "text" : "password"}
             minLength={8} maxLength={128} autoComplete="new-password" required /></Field>
           <Field label="Confirmar contraseña"><TextInput name="confirmPassword" type={showPassword ? "text" : "password"}
@@ -141,7 +142,7 @@ export function VerificationFlow({ initial, invitation, done }: {
       </>}
       {message && <Alert color="failure" role="alert">{message}</Alert>}
       <Button type="submit" className="btn-primary w-full" disabled={busy || (!correcting && !remaining)}>
-        {busy ? "Procesando…" : correcting ? "Actualizar correo" : invitation ? "Verificar y guardar contraseña" : "Verificar correo"}
+        {busy ? "Procesando…" : correcting ? "Actualizar correo" : requiresPassword ? "Verificar y guardar contraseña" : "Verificar correo"}
       </Button>
       <div className="flex flex-wrap gap-2">
         {!correcting && <Button type="button" color="light" disabled={busy || wait > 0} onClick={event => {

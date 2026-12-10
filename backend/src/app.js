@@ -8,7 +8,7 @@ import { router } from "./presentation/routes.js";
 import { pool } from "./infrastructure/database.js";
 import { storyAudioDirectory } from "./infrastructure/story-audio.js";
 export const app = express();
-const origin = process.env.FRONTEND_URL || "http://localhost:3003";
+const origin = process.env.FRONTEND_URL || "http://localhost:4321";
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin, credentials: true }));

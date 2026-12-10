@@ -1,4 +1,4 @@
-const base = import.meta.env.PUBLIC_API_URL || "http://localhost:3000/api";
+const base = import.meta.env.PUBLIC_API_URL || "http://localhost:3003/api";
 export const apiAsset = (path: string) => base.replace(/\/$/, "") + path;
 type RequestOptions = { suppressUnauthorized?: boolean };
 

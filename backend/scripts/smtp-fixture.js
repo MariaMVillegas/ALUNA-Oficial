@@ -38,7 +38,7 @@ export async function startTestMailbox() {
     SMTP_FROM: "ALUNA <test@aluna.test>", SMTP_USER: "", SMTP_PASS: "", SMTP_PASSWORD: "",
     EMAIL_OTP_SECRET: "clave-exclusiva-del-buzon-local-de-integracion",
     EMAIL_OTP_EXPIRATION_MINUTES: "10", EMAIL_OTP_MAX_ATTEMPTS: "5", EMAIL_OTP_RESEND_SECONDS: "60",
-    FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:3003",
+    FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:4321",
   });
   return {
     get: email => inbox.get(email),

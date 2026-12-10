@@ -91,13 +91,15 @@ erDiagram
 
 - El registro público jamás permite crear administradores. Un profesional registrado públicamente queda inactivo hasta su activación administrativa.
 - El administrador establece una contraseña permanente al crear cualquier cuenta. No hay cambio obligatorio ni contraseñas expuestas en listados.
-- Eliminar una cuenta es una baja lógica: desaparece de los listados, pierde acceso y se conservan citas y trazabilidad. No equivale a borrar toda la información histórica.
-- No puedes eliminar/desactivar tu propia cuenta desde administración. El backend conserva al menos un administrador activo.
+- Desactivar conserva la cuenta, cierra sesiones e invalida solicitudes pendientes. Reactivar restablece el acceso conforme a las reglas de verificación y aprobación.
+- Eliminar requiere confirmación en el panel. Quita la fila de `users` en una transacción junto con sus sesiones, credenciales temporales, perfil auxiliar, reacciones, favoritos, notificaciones y horarios sin citas.
+- Si existen citas, evaluaciones, registros de bienestar o contenido y moderación vinculados, la API devuelve 409. La cuenta y sus registros quedan disponibles para su conservación. La auditoría que permite una eliminación conserva la referencia UUID del actor en `retained_actor_id`.
+- El backend protege la cuenta del administrador que realiza la acción y el acceso del último administrador habilitado.
 - Las notas de atención solo se exponen al profesional de esa cita. La administración no obtiene acceso clínico mediante sus rutas de gestión.
 - Las notas de ánimo y cuestionarios solo se devuelven a su propietario. No se envían automáticamente a otros profesionales.
 - El muro oculta el nombre del autor a otros participantes; el sistema conserva la autoría internamente para permisos y moderación. No es anonimato absoluto frente al operador del sistema.
 - Los tokens se almacenan como hashes en la base, las contraseñas con scrypt y sal individual. El cambio de contraseña y la desactivación revocan sesiones.
-- Las escrituras requieren un Origin exacto además de la sesión. Para Postman agrega `Origin: http://localhost:3003`.
+- Las escrituras requieren un Origin exacto además de la sesión. Para Postman agrega `Origin: http://localhost:4321`.
 - Las fechas de almacenamiento usan UTC. La presentación usa America/Lima. Las actividades diarias también usan el día de Lima.
 
 ## Alcance de funcionalidades externas

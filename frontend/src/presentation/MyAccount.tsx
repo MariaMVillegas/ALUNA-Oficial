@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Camera, LockKeyhole, Settings, ShieldCheck, UserRound } from "lucide-react";
-import { authService } from "../application/services";
+import { BriefcaseBusiness, Camera, Eye, LockKeyhole, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { authService, dataService } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
 import type { MyAccount } from "../domain/models";
 import { Feedback, Field, Panel } from "./ui";
+import { ProfessionalProfile } from "./ProfessionalDirectory";
 import "./my-account.css";
 
 async function preparePhoto(file: File) {
@@ -87,13 +88,33 @@ function Security({ profile, update }: { profile: MyAccount; update: (value: MyA
 }
 
 const tabs = [["data", "Mis datos", UserRound], ["security", "Seguridad", LockKeyhole], ["preferences", "Preferencias", Settings]] as const;
-type AccountTab = typeof tabs[number][0];
+type AccountTab = typeof tabs[number][0] | "professional";
+
+const profileFields = [
+  { key: "professionalDescription", label: "Presentación profesional", limit: 500 },
+  { key: "professionalEducation", label: "Formación académica", limit: 1200 },
+  { key: "professionalExperience", label: "Experiencia profesional", limit: 1200 },
+  { key: "professionalCareAreas", label: "Áreas de atención", limit: 1000 },
+  { key: "professionalHeadline", label: "Frase destacada", limit: 120 },
+] as const;
+type ProfileDraft = Partial<Record<typeof profileFields[number]["key"], string>>;
+
+function ProfilePreview({ profile, photo, back }: { profile: MyAccount; photo?: string | null; back: () => void }) {
+  const slots = useLoad(() => dataService.list("slots"));
+  return <div className="my-account">
+    <header className="aluna-page-intro"><h1>Vista previa de mi perfil</h1></header>
+    <ProfessionalProfile person={profile} slots={slots} back={back}
+      photoSrc={photo ? `data:image/jpeg;base64,${photo}` : undefined} />
+  </div>;
+}
 
 export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
   const data = useLoad(authService.account);
   const action = useAction();
   const [saved, setSaved] = useState<MyAccount | null>(null);
   const [tab, setTab] = useState<AccountTab>("data");
+  const [draft, setDraft] = useState<ProfileDraft>({});
+  const [preview, setPreview] = useState(false);
   const [photo, setPhoto] = useState<string | null>();
   const [photoError, setPhotoError] = useState("");
   const [readingPhoto, setReadingPhoto] = useState(false);
@@ -101,6 +122,10 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
   const visiblePhoto = photo === undefined ? profile?.photo : photo;
   const professional = profile?.role === "professional";
   const initials = profile?.name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join("");
+  const accountTabs = professional ? [...tabs, ["professional", "Perfil profesional", BriefcaseBusiness] as const] : tabs;
+
+  if (preview && profile && professional)
+    return <ProfilePreview profile={{ ...profile, ...draft }} photo={visiblePhoto} back={() => setPreview(false)} />;
 
   return <div className="my-account">
     <header className="aluna-page-intro">
@@ -112,7 +137,7 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
     {profile && <div className="account-layout">
       <aside className="account-summary" aria-label="Resumen del perfil">
         {visiblePhoto ? <img className="account-photo" src={`data:image/jpeg;base64,${visiblePhoto}`} alt="Foto de perfil" /> : <span className="account-photo" aria-hidden="true">{initials}</span>}
-        {tab === "data" && <div className="account-photo-controls">
+        {(tab === "data" || tab === "professional") && <div className="account-photo-controls">
           <label className="account-photo-picker">
             <Camera size={18} aria-hidden="true" /> {readingPhoto ? "Preparando foto…" : "Subir foto"}
             <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={readingPhoto || action.busy} aria-describedby="account-photo-requirements" onChange={async (event) => {
@@ -136,7 +161,7 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
       </aside>
       <div className="account-content">
         <div className="underline-tabs account-tabs" role="group" aria-label="Secciones de Mi cuenta">
-          {tabs.map(([key, label, Icon]) => <button key={key} type="button" className={`utab ${tab === key ? "utab-active" : ""}`} aria-pressed={tab === key} onClick={() => setTab(key)}><Icon size={16} aria-hidden="true" />{label}</button>)}
+          {accountTabs.map(([key, label, Icon]) => <button key={key} type="button" className={`utab ${tab === key ? "utab-active" : ""}`} aria-pressed={tab === key} onClick={() => setTab(key)}><Icon size={16} aria-hidden="true" />{label}</button>)}
         </div>
         <div hidden={tab !== "data"}>
           <Panel title="Mis datos" className="account-data">
@@ -161,23 +186,45 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
                 <Field label="Teléfono"><input type="tel" name="phone" maxLength={30} autoComplete="tel" defaultValue={profile.phone || ""} /></Field>
                 <Field label="Ocupación"><input name="career" maxLength={120} defaultValue={profile.career || ""} /></Field>
               </div>
-              {professional && <fieldset className="account-professional">
-                <legend>Perfil profesional</legend>
-                <div className="account-fields">
-                  <Field label="Especialidad"><input value={profile.specialty || ""} readOnly /></Field>
-                  <Field label="Colegiatura"><input value={profile.license || ""} readOnly /></Field>
-                </div>
-                <Field label="Descripción profesional"><textarea name="professionalDescription" rows={5} maxLength={500} defaultValue={profile.professionalDescription} aria-describedby="account-description-help" /></Field>
-                <p id="account-description-help" className="account-help">Describe tu experiencia o enfoque en hasta 500 caracteres.</p>
-                <Field label="Frase destacada"><input name="professionalHeadline" maxLength={120} defaultValue={profile.professionalHeadline} aria-describedby="account-headline-help" /></Field>
-                <p id="account-headline-help" className="account-help">Hasta 120 caracteres.</p>
-              </fieldset>}
               <button className="aluna-button-primary" disabled={action.busy || readingPhoto}>Guardar cambios</button>
             </form>
           </Panel>
         </div>
         <div hidden={tab !== "security"}><Security profile={profile} update={setSaved} /></div>
         <div hidden={tab !== "preferences"}>{preferences}</div>
+        {professional && <div hidden={tab !== "professional"}>
+          <Panel title="Perfil profesional" className="account-data">
+            <Feedback state={action} />
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (readingPhoto) return;
+              void action.run(async () => {
+                setSaved(await authService.saveAccount({ ...draft, ...(photo === undefined ? {} : { photo }) }));
+                setDraft({});
+                setPhoto(undefined);
+                setPhotoError("");
+              }, "Guardamos tus cambios.");
+            }}>
+              <div className="account-fields">
+                <Field label="Especialidad"><input value={profile.specialty || ""} readOnly /></Field>
+                <Field label="Colegiatura"><input value={profile.license || ""} readOnly /></Field>
+              </div>
+              {profileFields.map(({ key, label, limit }) => {
+                const value = draft[key] ?? profile[key] ?? "";
+                const change = (next: string) => setDraft((previous) => ({ ...previous, [key]: next }));
+                return <Field key={key} label={label}>{key === "professionalHeadline"
+                  ? <input name={key} value={value} maxLength={limit} onChange={(event) => change(event.target.value)} />
+                  : <textarea name={key} rows={4} value={value} maxLength={limit} onChange={(event) => change(event.target.value)} />}</Field>;
+              })}
+              <div className="live-actions">
+                <button type="button" disabled={action.busy || readingPhoto} onClick={() => setPreview(true)}>
+                  <Eye size={17} aria-hidden="true" /> Vista previa de mi perfil
+                </button>
+                <button className="aluna-button-primary" disabled={action.busy || readingPhoto}>Guardar cambios</button>
+              </div>
+            </form>
+          </Panel>
+        </div>}
       </div>
     </div>}
   </div>;

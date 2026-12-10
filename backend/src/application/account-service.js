@@ -1,7 +1,7 @@
 import { repo } from "../infrastructure/repository.js";
 import { transaction } from "../infrastructure/database.js";
 import { hashPassword, sqlDate, token } from "../infrastructure/security.js";
-import { ensure } from "../domain/errors.js";
+import { AppError, ensure } from "../domain/errors.js";
 import * as s from "../domain/schemas.js";
 import { publicUser } from "./auth-service.js";
 import { contact, isDemo, maySignIn, professional } from "../domain/onboarding.js";
@@ -34,7 +34,9 @@ export const accounts = {
     }
     const d = s.account.parse(input);
     const { password, ...values } = d;
-    return transaction(async (db) => {
+    const sendActivation = d.role === "admin" && d.active !== false;
+    if (sendActivation) requireVerificationMail();
+    const user = await transaction(async (db) => {
       const user = await repo.create(
         "users",
         {
@@ -46,27 +48,30 @@ export const accounts = {
         db,
       );
       await repo.audit(actor.id, "account.create", user.id, db);
-      return publicUser(user);
+      return user;
     });
+    return sendActivation
+      ? { ...publicUser(user), ...await accounts.invite(user.id) }
+      : publicUser(user);
   },
   async invite(id) {
     s.uuid.parse(id);
-    const { delivered } = await emailVerification.begin(id, { invitation: true });
+    const { delivered } = await emailVerification.begin(id, { managed: true });
     return { delivered };
   },
-  async update(actor, id, input, remove = false) {
+  async update(actor, id, input) {
     s.uuid.parse(id);
     return transaction(async (db) => {
       // Bloquear administradores siempre en el mismo orden evita desactivar simultáneamente los dos últimos.
       const admins = await repo.execute("account_2", [], db);
       const [u] = await repo.execute("account_3", [id], db);
       ensure(u, 404, "Cuenta no encontrada.");
-      const { approveProfessional, ...d } = remove ? {} : s.account
+      const { approveProfessional, ...d } = s.account
         .pick({ name: true, active: true })
         .partial()
         .extend({ email: contact.shape.email.optional(), approveProfessional: z.boolean().optional() })
         .parse(input);
-      if (!remove && u.role === "professional" && Object.hasOwn(input, "firstName"))
+      if (u.role === "professional" && Object.hasOwn(input, "firstName"))
         Object.assign(d, professionalValues(professional.parse({
           firstName: input.firstName, lastName: input.lastName, phone: input.phone,
           specialty: input.specialty, license: input.license, email: input.email,
@@ -90,11 +95,11 @@ export const accounts = {
         });
       }
       if (losesApproval) Object.assign(d, { professional_approved_at: null, active: false });
-      if (remove || d.active === false) {
+      if (d.active === false) {
         ensure(
-          id !== actor.id,
+          u.id !== actor.id,
           409,
-          "No puedes eliminar ni desactivar tu propia cuenta.",
+          "No puedes desactivar tu propia cuenta.",
         );
         ensure(
           !(u.role === "admin" && u.active && admins.length <= 1),
@@ -102,27 +107,66 @@ export const accounts = {
           "Debe quedar al menos un administrador activo.",
         );
       }
-      if (emailChanged && u.role === "admin" && maySignIn(u)) {
-        const otherAdmins = await Promise.all(admins.filter(({ id: adminId }) => adminId !== id)
-          .map(async ({ id: adminId }) => (await repo.execute("account_3", [adminId], db))[0]));
-        ensure(otherAdmins.some(maySignIn), 409, "Debe quedar al menos un administrador con acceso.");
-      }
-      await repo.update(
-        "users",
-        id,
-        remove ? { active: false, deleted_at: new Date() } : d,
-        db,
-      );
-      if (remove || d.active === false || emailChanged)
+      const revokeAccess = d.active === false || emailChanged;
+      if (revokeAccess && u.role === "admin" && maySignIn(u))
+        ensure(admins.some(admin => admin.id !== u.id && maySignIn(admin)),
+          409, "Debe quedar al menos un administrador con acceso.");
+
+      if (revokeAccess) Object.assign(d, {
+        verification_token_hash: null,
+        verification_token_expires_at: null,
+      });
+      await repo.update("users", id, d, db);
+      if (revokeAccess) {
         await repo.execute("account_4", [id], db);
-      if (remove || emailChanged) await repo.execute("auth_9", [id], db);
-      await repo.audit(
-        actor.id,
-        remove ? "account.delete" : "account.update",
-        id,
-        db,
-      );
+        await repo.execute("auth_9", [id], db);
+        await repo.execute("account_clear_email_changes", [id], db);
+      }
+      await repo.audit(actor.id, "account.update", id, db);
       return publicUser({ ...u, ...d });
     });
+  },
+  async remove(actor, id) {
+    s.uuid.parse(id);
+    try {
+      return await transaction(async db => {
+        const admins = await repo.execute("account_2", [], db);
+        ensure(admins.some(admin => admin.id === actor.id && maySignIn(admin)), 403,
+          "Solo un administrador con acceso puede eliminar cuentas.");
+        const [user] = await repo.execute("account_delete_target", [id], db);
+        ensure(user, 404, "Cuenta no encontrada.");
+        ensure(user.id !== actor.id, 409, "No puedes eliminar tu propia cuenta.");
+        if (user.role === "admin") {
+          const remaining = admins.filter(admin => admin.id !== user.id);
+          ensure(remaining.length > 0 && remaining.some(maySignIn), 409,
+            "Debe quedar al menos un administrador con acceso.");
+        }
+
+        const [dependencies] = await repo.execute("account_delete_dependencies", [id], db);
+        const reasons = [
+          [dependencies.appointments, "citas"],
+          [dependencies.evaluations, "evaluaciones o cuestionarios"],
+          [dependencies.wellbeing, "registros de bienestar"],
+          [dependencies.community, "contenido o actividad de moderación"],
+        ].filter(([present]) => present).map(([, label]) => label);
+        ensure(reasons.length === 0, 409,
+          `La cuenta tiene registros sujetos a conservación (${reasons.join(", ")}). Puedes desactivar su acceso y conservar el historial.`);
+
+        await repo.execute("account_clear_email_verifications", [id], db);
+        await repo.execute("account_clear_likes", [id], db);
+        await repo.execute("account_clear_favorites", [id], db);
+        await repo.execute("account_clear_notifications", [id], db);
+        await repo.execute("account_clear_slots", [id], db);
+        await repo.execute("account_preserve_audit", [id], db);
+        const result = await repo.execute("account_delete", [id], db);
+        ensure(result.affectedRows === 1, 409, "No se pudo confirmar la eliminación de la cuenta.");
+        await repo.audit(actor.id, "account.delete", user.id, db);
+        return { id: user.id, deleted: true };
+      });
+    } catch (error) {
+      if (error.code === "ER_ROW_IS_REFERENCED_2" || error.errno === 1451)
+        throw new AppError(409, "La cuenta sigue vinculada a registros que deben conservarse. Puedes desactivar su acceso.");
+      throw error;
+    }
   },
 };

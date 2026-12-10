@@ -41,6 +41,7 @@ export const content = z.object({
   url: z
     .union([
       z.literal(""),
+      z.string().regex(/^\/(?:aluna\/audio\/[\w.-]+\.(?:mp3|wav|ogg|m4a)|api\/story-audio\/[\w-]+\.mp3)$/),
       z
         .string()
         .url()

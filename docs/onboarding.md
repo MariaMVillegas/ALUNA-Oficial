@@ -26,7 +26,7 @@ La migración conserva los identificadores, contraseñas, roles, citas y registr
 3. Añade o actualiza estas variables en tu `backend/.env` local. Conserva el resto de valores.
 
 ```dotenv
-FRONTEND_URL=http://localhost:3003
+FRONTEND_URL=http://localhost:4321
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_SECURE=true
@@ -60,4 +60,4 @@ El acceso sin OTP exige el correo y rol exactos de una de las cinco cuentas here
 
 ## Pruebas
 
-`npm test` en `backend` ejecuta la suite unitaria. `npm run test:integration` requiere usar una base aislada cuyo nombre termine en `_test` con el esquema y las migraciones 04, 05, 06 y 07. La prueba ejecuta un servidor SMTP en loopback y usa datos de prueba en MySQL. En `frontend`, usa `npm run check` y `npm run build`.
+`npm test` en `backend` ejecuta la suite unitaria. `npm run test:integration` requiere usar una base aislada cuyo nombre termine en `_test` con el esquema de `database/aluna_completo.sql`. La prueba ejecuta un servidor SMTP en loopback y usa datos de prueba en MySQL. En `frontend`, usa `npm run check` y `npm run build`.

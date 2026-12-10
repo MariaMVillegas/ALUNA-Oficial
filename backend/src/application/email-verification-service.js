@@ -35,6 +35,7 @@ export function requireVerificationMail() {
 }
 
 const codeHash = (id, code) => createHmac("sha256", secret()).update(`${id}:${code}`).digest();
+const adminLinkToken = id => createHmac("sha256", secret()).update(`admin-activation:${id}`).digest("hex");
 const byId = async (id, db) => (await repo.execute("account_3", [id], db))[0];
 
 async function byToken(raw, db) {
@@ -53,6 +54,7 @@ const latest = async (userId, db) => (await repo.execute("verification_latest", 
 function pending(user, raw, item, delivered) {
   return {
     pending: true, email: user.email, verificationToken: raw, delivered,
+    requiresPassword: user.onboarding === "invited",
     expiresAt: asTime(item?.expires_at),
     resendAt: item ? asTime(item.created_at) + cooldown() : 0,
   };
@@ -67,6 +69,7 @@ async function reserve(user, db, { raw, email } = {}) {
   const [quota] = await repo.execute("verification_quota", [user.id, destination], db);
   ensure(Number(quota.total) < 5, 429, "Se alcanzó el límite de envíos. Inténtalo más tarde.");
   const id = randomUUID();
+  const linkToken = user.role === "admin" ? adminLinkToken(id) : raw;
   let code;
   do {
     code = String(randomInt(1000000)).padStart(6, "0");
@@ -79,13 +82,14 @@ async function reserve(user, db, { raw, email } = {}) {
   }, db);
   await repo.update("users", user.id, {
     ...(email ? { email } : {}),
-    verification_token_hash: digest(raw),
+    verification_token_hash: digest(linkToken),
     verification_token_expires_at: sqlDate(now + 60 * minute),
   }, db);
   return {
     id, code, email: destination, name: user.first_name || user.name, expiresMinutes,
-    invitation: user.onboarding === "invited" ? raw : undefined,
-    response: pending({ ...user, email: destination }, raw, item, false),
+    activation: user.onboarding === "invited" || user.role === "admin" ? linkToken : undefined,
+    requiresPassword: user.onboarding === "invited",
+    response: pending({ ...user, email: destination }, linkToken, item, false),
   };
 }
 
@@ -106,24 +110,30 @@ export const emailVerification = {
     const { verificationToken: raw } = challenge.parse(input);
     return transaction(async db => {
       const user = await byToken(raw, db);
-      ensure(user.onboarding === "invited", 400, "La invitación no es válida.");
+      ensure(user.onboarding === "invited" || user.role === "admin", 400, "La invitación no es válida.");
       const item = await latest(user.id, db);
       return pending(user, raw, item, !!item?.sent_at && !item.consumed_at);
     });
   },
-  async begin(id, { invitation = false, password } = {}) {
+  async begin(id, { managed = false, password } = {}) {
     const raw = token();
     return deliver(await transaction(async db => {
       const user = await byId(id, db);
-      ensure(user && !user.email_verified_at && (invitation
-        ? user.role === "professional" && user.onboarding === "invited" && !user.active
-        : user.active && user.onboarding !== "invited" &&
-          await verifyPassword(password, user.password_hash)),
+      ensure(user && !user.email_verified_at && (managed
+        ? (user.role === "professional" && user.onboarding === "invited" && !user.active) ||
+          (user.role === "admin" && user.active && user.onboarding !== "invited")
+        : user.active && user.onboarding !== "invited" && await verifyPassword(password, user.password_hash)),
       409, "Esta cuenta no está pendiente de verificación.");
       // Un inicio de sesión válido reanuda el último envío, sin duplicar correos.
-      if (!invitation) {
+      if (!managed) {
         const previous = await latest(id, db);
         if (previous && asTime(previous.expires_at) > Date.now()) {
+          if (user.role === "admin") {
+            const linkToken = adminLinkToken(previous.id);
+            if (user.verification_token_hash === digest(linkToken) &&
+                asTime(user.verification_token_expires_at) > Date.now())
+              return { response: pending(user, linkToken, previous, !!previous.sent_at && !previous.consumed_at) };
+          }
           await repo.update("users", id, {
             verification_token_hash: digest(raw),
             verification_token_expires_at: sqlDate(Date.now() + 60 * minute),
@@ -159,7 +169,7 @@ export const emailVerification = {
       const user = await byToken(verificationToken, db);
       ensure((user.onboarding === "invited") === invitation, 400, "Usa la pantalla de verificación de tu cuenta.");
       const item = await latest(user.id, db);
-      ensure(item && !item.consumed_at && item.email === user.email && item.attempts < attempts() &&
+      ensure(item?.sent_at && !item.consumed_at && item.email === user.email && item.attempts < attempts() &&
         asTime(item.expires_at) > Date.now(), 400, "El código ya no es válido. Solicita otro.");
       if (!timingSafeEqual(codeHash(item.id, code), Buffer.from(item.code_hash, "hex"))) {
         await repo.execute("verification_attempt", [item.id], db);

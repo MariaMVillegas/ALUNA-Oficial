@@ -5,12 +5,39 @@ export const statements = {
   account_1:
     "SELECT * FROM users WHERE role=? AND deleted_at IS NULL ORDER BY created_at DESC",
   account_2:
-    "SELECT id FROM users WHERE role='admin' AND active=1 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+    "SELECT id,email,role,active,onboarding,email_verified_at FROM users WHERE role='admin' AND active=1 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
   account_3: "SELECT * FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE",
   account_4: "DELETE FROM sessions WHERE user_id=?",
+  account_clear_email_verifications: "DELETE FROM email_verifications WHERE user_id=?",
+  account_clear_email_changes: "DELETE FROM account_email_changes WHERE user_id=?",
+  account_delete_target: "SELECT id, role, active, email, email_verified_at, onboarding, deleted_at FROM users WHERE id=? FOR UPDATE",
+  account_delete_dependencies: `SELECT
+    (EXISTS (SELECT 1 FROM appointments a WHERE a.student_id=u.id)
+      OR EXISTS (SELECT 1 FROM slots s JOIN appointments a ON a.slot_id=s.id WHERE s.professional_id=u.id)) AS appointments,
+    (EXISTS (SELECT 1 FROM questionnaires q WHERE q.user_id=u.id)
+      OR EXISTS (SELECT 1 FROM questionnaire_assignments a WHERE a.student_id=u.id OR a.professional_id=u.id)
+      OR EXISTS (SELECT 1 FROM questionnaire_recipients r WHERE r.student_id=u.id)
+      OR EXISTS (SELECT 1 FROM questionnaire_reviews r WHERE r.reviewer_id=u.id)
+      OR EXISTS (SELECT 1 FROM questionnaire_versions v
+        WHERE v.created_by=u.id OR v.target_student_id=u.id OR v.validated_by=u.id)) AS evaluations,
+    (EXISTS (SELECT 1 FROM moods m WHERE m.user_id=u.id)
+      OR EXISTS (SELECT 1 FROM activity_completions a WHERE a.user_id=u.id)) AS wellbeing,
+    (EXISTS (SELECT 1 FROM posts p WHERE p.user_id=u.id)
+      OR EXISTS (SELECT 1 FROM comments c WHERE c.user_id=u.id)
+      OR EXISTS (SELECT 1 FROM reports r WHERE r.user_id=u.id)
+      OR EXISTS (SELECT 1 FROM content c WHERE c.created_by=u.id)) AS community
+    FROM users u WHERE u.id=?`,
+  account_clear_likes: "DELETE FROM likes WHERE user_id=?",
+  account_clear_favorites: "DELETE FROM favorites WHERE user_id=?",
+  account_clear_notifications: "DELETE FROM notifications WHERE user_id=?",
+  account_clear_slots: "DELETE FROM slots WHERE professional_id=?",
+  account_preserve_audit: "UPDATE audit_log SET retained_actor_id=actor_id, actor_id=NULL WHERE actor_id=?",
+  account_delete: "DELETE FROM users WHERE id=?",
   appointment_1:
     `SELECT u.id,u.name,u.specialty,u.license,
        p.professional_description AS professionalDescription,p.professional_headline AS professionalHeadline,
+       p.professional_education AS professionalEducation,p.professional_experience AS professionalExperience,
+       p.professional_care_areas AS professionalCareAreas,
        SHA2(p.photo,256) AS photoVersion
      FROM users u LEFT JOIN account_profiles p ON p.user_id=u.id
      WHERE u.role='professional' AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional}`,

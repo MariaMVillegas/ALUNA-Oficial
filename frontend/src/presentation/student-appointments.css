@@ -1,25 +1,81 @@
-.student-appointments .aluna-page-intro {
+.student-booking-hero {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  min-height: 10rem;
+  margin-bottom: var(--aluna-gap);
+  padding: clamp(1.1rem, 3vw, 2rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--aluna-radius);
+  background: linear-gradient(115deg, var(--color-lavender), var(--color-surface));
+}
+
+.booking-hero-copy { display: flex; gap: 1rem; align-items: center; min-width: 0; }
+.booking-hero-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(3rem, 7vw, 4.5rem);
+  aspect-ratio: 1;
+  border-radius: var(--aluna-radius);
+  background: var(--color-lavender);
+  color: var(--color-primary-deep);
+}
+.student-booking-hero h1 {
+  margin: 0;
+  font: 700 clamp(1.65rem, 3.2vw, 2.5rem)/1.2 var(--font-title);
+  color: var(--color-ink);
+}
+.student-booking-hero p { margin: .45rem 0 0; color: var(--color-muted); }
+.student-booking-hero img {
+  width: clamp(8rem, 28%, 17rem);
+  height: clamp(6rem, 14vw, 10rem);
+  object-fit: cover;
+  object-position: center 39%;
+  flex: none;
+  border-radius: var(--aluna-radius);
+}
+
+.student-appointment-tabs [role="tablist"] {
+  display: flex;
+  gap: clamp(.15rem, 1.2vw, .75rem);
   flex-wrap: wrap;
-  gap: .875rem;
+  margin: 0 0 var(--aluna-gap);
+  border-bottom: 1px solid var(--color-line);
 }
-
-.student-appointments .aluna-page-intro h1 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-}
-
-.student-appointment-tabs { margin-bottom: var(--aluna-gap); }
-.student-appointment-tabs button {
+.student-appointment-tabs [role="tab"] {
   min-height: 44px;
-  padding: .5rem clamp(.5rem, 2vw, 1rem);
+  gap: .4rem;
+  margin: 0 0 -1px;
+  padding: .6rem clamp(.35rem, 1.8vw, 1.1rem);
   font-size: .875rem;
+  font-weight: 800;
+  border-bottom: 2px solid transparent;
+  border-radius: .7rem .7rem 0 0;
+  color: var(--color-muted);
+  box-shadow: none;
 }
-.student-appointment-tabs button:hover { background: var(--color-lavender) !important; }
+.student-appointment-tabs [role="tab"] svg { width: 1rem; height: 1rem; margin: 0; flex: none; }
+.student-appointment-tabs [role="tab"]:hover,
+.student-appointment-tabs [role="tab"][aria-selected="true"] { background: var(--color-lavender); color: var(--color-primary-deep); }
+.student-appointment-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--color-primary); }
+.appointments-page > .student-appointment-tabs > div > [role="tablist"] {
+  width: fit-content;
+  max-width: 100%;
+  padding: .25rem;
+  border: 1px solid var(--color-line);
+  border-radius: .9rem;
+  background: var(--color-surface);
+  box-shadow: var(--aluna-shadow);
+}
+.appointments-page > .student-appointment-tabs > div > [role="tablist"] > [role="tab"] { border: 0; border-radius: .65rem; margin: 0; }
+.appointments-page > .student-appointment-tabs > div > [role="tablist"] > [aria-selected="true"] { background: var(--color-primary); color: white; }
+.student-appointment-tabs[data-profile-open="true"] > div > [role="tablist"] { display: none; }
+.student-appointment-tabs [role="tabpanel"] { padding: 0; }
+.student-appointment-tabs :is([role="tab"], [role="tabpanel"]):focus-visible { outline: 2px solid var(--color-primary-deep); outline-offset: 2px; }
 
-.student-appointment-stack,
-.student-booking {
+.student-appointment-stack {
   width: min(100%, 48rem);
   margin-inline: auto;
 }
@@ -95,11 +151,140 @@
 .student-calendar-list { display: grid; gap: .6rem; }
 .student-calendar-list li { display: flex; align-items: center; gap: .75rem; font-size: .875rem; }
 
-.student-booking-schedule:not([hidden]) { display: grid; gap: 1rem; }
+.student-booking { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); gap: var(--aluna-gap); align-items: start; }
+.booking-card {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: clamp(1rem, 2.2vw, 1.5rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--aluna-radius);
+  background: var(--color-surface);
+  box-shadow: var(--aluna-shadow);
+}
+.booking-card h2, .booking-card h3 { margin: 0; font-family: var(--font-title); color: var(--color-ink); }
+.booking-card h2 { font-size: clamp(1.06rem, 2vw, 1.3rem); font-weight: 700; }
+.booking-card h3 { font-size: 1rem; font-weight: 600; }
+.booking-card header p { margin: .3rem 0 0; color: var(--color-muted); font-size: .9rem; }
+.booking-people-heading { display: flex; align-items: center; gap: .75rem; }
+.booking-people-heading .aluna-icon-tile { flex: none; }
+.booking-filters { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: .6rem; }
+.booking-filters :is(input, select), .booking-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .55rem .65rem;
+  border: 1px solid var(--color-line);
+  border-radius: .75rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: .875rem;
+}
+.booking-filters select, .booking-form select { padding-inline-end: 1.65rem; }
+.booking-search { position: relative; display: flex; align-items: center; }
+.booking-search svg { position: absolute; inset-inline-start: .65rem; pointer-events: none; color: var(--color-muted); }
+.booking-search input { padding-inline-start: 2.1rem; }
+.booking-people-list { display: grid; gap: .65rem; margin: 0; padding: 0; }
+.booking-person { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; min-width: 0; }
+.booking-people-list > .booking-person {
+  padding: .75rem;
+  border: 1px solid var(--color-line);
+  border-radius: .9rem;
+}
+.booking-people-list > [data-selected="true"] { border-color: var(--color-primary); background: var(--color-lavender); }
+.booking-person-name { flex: 1; min-width: min(100%, 5rem); overflow-wrap: anywhere; }
+.booking-person-name strong { display: block; font: 600 .95rem/1.4 var(--font-title); }
+.booking-person-name small { display: block; color: var(--color-muted); margin-top: .12rem; }
+.booking-portrait {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: .75rem;
+  background: var(--color-lavender);
+  color: var(--color-primary-deep);
+  font: 600 .95rem/1 var(--font-title);
+}
+img.booking-portrait { object-fit: cover; }
+.booking-portrait-large { width: 4rem; font-size: 1.3rem; }
+.booking-profile, .booking-placeholder, .booking-privacy, .booking-summary {
+  margin: 0;
+  padding: .9rem;
+  border: 1px solid var(--color-line);
+  border-radius: .9rem;
+  background: var(--color-page);
+}
+.booking-profile { display: grid; gap: .7rem; }
+.booking-profile-description { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-muted); }
+.booking-profile-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .85rem; }
+.booking-profile-details dt { display: flex; align-items: center; gap: .35rem; font-weight: 800; color: var(--color-primary-deep); }
+.booking-profile-details dd { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-muted); }
+.booking-placeholder, .booking-privacy { display: flex; gap: .75rem; align-items: center; }
+.booking-privacy { align-items: flex-start; background: color-mix(in srgb, var(--color-lavender) 50%, var(--color-surface)); }
+.booking-privacy svg, .booking-placeholder svg { flex: none; color: var(--color-primary-deep); }
+.booking-privacy p, .booking-placeholder p { margin: 0; color: var(--color-muted); font-size: .9rem; }
+.booking-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .55rem; padding-top: .35rem; }
+.booking-actions button, .booking-person button { min-height: 44px; }
+.booking-person button { padding-inline: .65rem; font-size: .85rem; }
+.booking-person-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.booking-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: .4rem;
+  padding: .55rem .85rem;
+  border: 1px solid var(--color-line);
+  border-radius: .75rem;
+  background: var(--color-surface);
+  color: var(--color-primary-deep);
+  font-weight: 800;
+}
+.booking-secondary:hover:not(:disabled) { background: var(--color-lavender); }
+.booking-form, .booking-directory { display: grid; gap: .85rem; min-width: 0; }
+.booking-directory > button { justify-self: start; }
+.booking-summary { display: grid; gap: .7rem; }
+.booking-summary > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; overflow-wrap: anywhere; }
+.booking-summary dt { color: var(--color-muted); }
+.booking-summary dd { margin: 0; font-weight: 700; }
+.booking-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  margin: 0;
+  padding: 0 0 .75rem;
+  border-bottom: 1px solid var(--color-line);
+}
+.booking-steps::before {
+  position: absolute;
+  inset: 1rem 17% auto;
+  height: 2px;
+  background: var(--color-line);
+  content: "";
+}
+.booking-steps li { z-index: 0; display: grid; justify-items: center; gap: .4rem; text-align: center; overflow-wrap: anywhere; font-size: .85rem; color: var(--color-muted); }
+.booking-step-number { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--color-line); border-radius: 50%; background: var(--color-page); font-weight: 800; }
+.booking-steps li:is([aria-current="step"], [data-complete="true"]) { color: var(--color-primary-deep); font-weight: 800; }
+.booking-steps [aria-current="step"] .booking-step-number { border-color: var(--color-primary); color: white; background: var(--color-primary); }
+.booking-steps [data-complete="true"] .booking-step-number { background: var(--color-lavender); border-color: var(--color-primary); }
 .student-booking .appointment-picker { padding: .875rem; border: 1px solid var(--color-line); border-radius: .875rem; }
 .student-booking .appointment-picker legend { padding-inline: .3rem; color: var(--color-primary-deep); }
 .student-appointments .student-booking .appointment-calendar { flex-wrap: wrap; }
 .student-appointments .student-booking .appointment-calendar button { min-width: 3rem; }
+.student-booking .booking-dates button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-lavender); color: var(--color-primary-deep); }
+.student-booking :is(input, select, button):focus-visible { outline: 2px solid var(--color-primary-deep); outline-offset: 2px; }
+
+@media (max-width: 59rem) {
+  .student-booking { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 34rem) {
+  .student-booking-hero { align-items: flex-start; flex-direction: column; gap: .7rem; }
+  .student-booking-hero img { align-self: flex-end; width: min(45%, 9rem); }
+  .booking-filters { grid-template-columns: minmax(0, 1fr); }
+}
 
 .professional-directory {
   width: min(100%, 70rem);
@@ -257,6 +442,36 @@ img.directory-portrait { object-fit: cover; }
 .directory-chips button small { font-weight: 600; }
 .directory-agenda form > button { width: 100%; }
 
+.specialist-profile { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.25fr); gap: var(--aluna-gap); align-items: start; }
+.specialist-profile-sidebar { justify-items: stretch; }
+.specialist-profile-sidebar .specialist-photo { width: 100%; border-radius: var(--aluna-radius); font-size: clamp(2rem, 5vw, 4rem); }
+.specialist-profile-sidebar strong { display: block; font: 700 1.25rem/1.35 var(--font-title); overflow-wrap: anywhere; }
+.specialist-badge { display: inline-block; margin-top: .5rem; border-radius: .65rem; padding: .35rem .6rem; background: var(--color-lavender); color: var(--color-primary-deep); }
+.specialist-identity { display: flex; align-items: center; gap: .9rem; padding-bottom: .8rem; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }
+.specialist-identity h2 { font-size: clamp(1.25rem, 2.5vw, 1.85rem); }
+.specialist-content { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(13rem, 1fr); align-items: start; gap: var(--aluna-gap); }
+.specialist-information, .specialist-tabs, .specialist-tabs > div { display: contents; }
+.specialist-tabs [role="tablist"] { grid-column: 1 / -1; margin-bottom: 0; }
+.specialist-tabs [role="tablist"] + div { grid-column: 1; min-width: 0; }
+.specialist-tabs [role="tab"] { padding-inline: .5rem; }
+.specialist-tabs [role="tabpanel"] { display: grid; gap: .85rem; }
+.specialist-tabs [role="tabpanel"][hidden] { display: none; }
+.profile-text p { margin: .45rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.specialist-agenda h3 { display: flex; gap: .5rem; align-items: center; }
+.specialist-agenda { grid-column: 2; grid-row: 2 / span 2; }
+.specialist-agenda h3 svg { color: var(--color-primary-deep); }
+.specialist-agenda select { width: 100%; min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--color-line); border-radius: .7rem; color: var(--color-ink); background: var(--color-surface); }
+.specialist-agenda legend { margin-bottom: .35rem; font-weight: 800; }
+
+@media (max-width: 68rem) {
+  .specialist-content { grid-template-columns: minmax(0, 1fr); }
+  .specialist-agenda { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 46rem) {
+  .specialist-profile { grid-template-columns: minmax(0, 1fr); }
+  .specialist-profile-sidebar .specialist-photo { width: min(100%, 11rem); }
+}
+
 @media (max-width: 48rem) {
   .directory-grid, .directory-profile-layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -268,5 +483,4 @@ img.directory-portrait { object-fit: cover; }
 
 @media (max-width: 40rem) {
   .student-appointment-schedule { width: 100%; }
-  .student-appointments .aluna-page-intro > button { width: 100%; }
 }

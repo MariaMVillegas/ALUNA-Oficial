@@ -142,7 +142,7 @@ router.post(
 router.delete(
   "/users/:id",
   roles("admin"),
-  send((req) => accounts.update(req.user, req.params.id, {}, true)),
+  send((req) => accounts.remove(req.user, req.params.id)),
 );
 router.get(
   "/professionals",

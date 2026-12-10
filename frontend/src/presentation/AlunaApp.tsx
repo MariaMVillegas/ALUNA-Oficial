@@ -1160,7 +1160,7 @@ export default function App({ children }: { children?: ReactNode }) {
   if (activation) return (
     <InteractionShell>
       <AuthFrame go={() => { setActivation(null); setPublicView("login"); }}
-        register title="Activa tu acceso profesional">
+        register title="Activa tu cuenta">
         <VerificationFlow invitation={activation} done={() => {
           setActivation(null);
           setPublicView("login");
