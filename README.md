@@ -7,3 +7,7 @@
 3. En `frontend`, ejecuta `npm install` y `npm run dev`. Abre <http://localhost:4321>. La API responde en <http://localhost:3003/api/health>.
 
 El proyecto usa arquitectura en capas con Express, Astro 6 y Tailwind CSS 4. Consulta la [guía de pruebas](docs/onboarding.md#pruebas).
+
+## Despliegue en Render
+
+El Blueprint está en [render.yaml](render.yaml). Antes de desplegar, configura la base MySQL externa y las variables SMTP siguiendo la [guía de Render](docs/DEPLOY_RENDER.md).

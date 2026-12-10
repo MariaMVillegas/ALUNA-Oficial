@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { ensure } from "../domain/errors.js";
 
-export const storyAudioDirectory = fileURLToPath(
-  new URL("../../uploads/story-audio/", import.meta.url),
-);
+export const storyAudioDirectory =
+  process.env.STORY_AUDIO_DIRECTORY ||
+  fileURLToPath(new URL("../../uploads/story-audio/", import.meta.url));
 
 export async function saveStoryAudio(data) {
   ensure(Buffer.isBuffer(data) && data.length >= 4, 400, "Selecciona un archivo MP3 válido.");
