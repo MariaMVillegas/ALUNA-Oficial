@@ -4,6 +4,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "../src/infrastructure/security.js";
+import { sessionCookieOptions } from "../src/infrastructure/session-cookie.js";
 import { account, slot, mood, content } from "../src/domain/schemas.js";
 test("las contraseñas tienen sal y se verifican sin texto plano", async () => {
   const a = await hashPassword("Secreto-123"),
@@ -54,4 +55,18 @@ test("los enlaces de contenido no aceptan javascript", () => {
     }).success,
     false,
   );
+});
+test("la cookie de sesión usa atributos compatibles con cada entorno", () => {
+  assert.deepEqual(sessionCookieOptions({ NODE_ENV: "production" }), {
+    httpOnly: true,
+    sameSite: "none",
+    secure: true,
+    path: "/api",
+  });
+  assert.deepEqual(sessionCookieOptions({ NODE_ENV: "development" }), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/api",
+  });
 });

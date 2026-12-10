@@ -10,13 +10,9 @@ import { community } from "../application/community-service.js";
 import { saveStoryAudio } from "../infrastructure/story-audio.js";
 import { ensure } from "../domain/errors.js";
 import { rateLimit } from "express-rate-limit";
+import { sessionCookieOptions } from "../infrastructure/session-cookie.js";
 export const router = Router();
-const cookie = {
-  httpOnly: true,
-  sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
-  path: "/api",
-};
+const cookie = sessionCookieOptions();
 const send = (fn) => async (req, res) =>
   res.json({ data: (await fn(req, res)) ?? null });
 const sendPhoto = (load) => async (req, res) => {

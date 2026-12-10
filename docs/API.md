@@ -4,7 +4,7 @@ Base local: `http://localhost:3003/api`.
 
 Respuestas de éxito: `{ "data": ... }`. Errores: `{ "error": "mensaje" }`.
 
-La autenticación utiliza cookie `aluna_session`, HttpOnly. En el navegador el cliente usa `credentials: "include"`. En Postman conserva la cookie que recibes al iniciar sesión. Para POST, PUT, PATCH y DELETE envía `Origin: http://localhost:4321`. Para cuerpos JSON añade `Content-Type: application/json`.
+La autenticación utiliza la cookie HttpOnly `aluna_session` con ruta `/api`. En producción usa `SameSite=None; Secure`; en desarrollo local usa `SameSite=Lax` sin `Secure`. En el navegador el cliente usa `credentials: "include"`. CORS permite el origen indicado por `FRONTEND_URL` y las escrituras requieren que `Origin` coincida exactamente con ese valor. En Postman conserva la cookie que recibes al iniciar sesión y envía `Origin: http://localhost:4321` en POST, PUT, PATCH y DELETE. Para cuerpos JSON añade `Content-Type: application/json`.
 
 ## Autenticación
 
