@@ -4,6 +4,7 @@ import {
   getFeedbackSource,
   type FeedbackKind,
 } from "./feedback";
+import { HttpError } from "../infrastructure/http";
 
 type ReloadOptions = { feedback?: boolean };
 
@@ -13,12 +14,14 @@ export function useLoad<T>(
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(""),
+    [retryable, setRetryable] = useState(false),
     [loading, setLoading] = useState(true);
   const version = useRef(0);
   async function reload(options: ReloadOptions = {}) {
     const n = ++version.current;
     setLoading(true);
     setError("");
+    setRetryable(false);
     const source = options.feedback ? getFeedbackSource() : undefined;
     if (options.feedback)
       emitFeedback("progress", "Actualizando datos.", source);
@@ -33,6 +36,7 @@ export function useLoad<T>(
       if (n === version.current) {
         const message = (e as Error).message;
         setError(message);
+        setRetryable(!(e instanceof HttpError) || e.retryable);
         if (options.feedback) emitFeedback("error", message, source);
       }
     } finally {
@@ -45,7 +49,7 @@ export function useLoad<T>(
       version.current++;
     };
   }, dependencies);
-  return { data, error, loading, reload };
+  return { data, error, loading, reload, retryable };
 }
 export function useAction() {
   const [busy, setBusy] = useState(false),

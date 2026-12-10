@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
 export function Panel({
@@ -20,16 +20,54 @@ export function Panel({
 export function Feedback({
   state,
 }: {
-  state: { error?: string; notice?: string; loading?: boolean; busy?: boolean };
+  state: {
+    error?: string;
+    notice?: string;
+    loading?: boolean;
+    busy?: boolean;
+    data?: unknown;
+    retryable?: boolean;
+    reload?: (options?: { feedback?: boolean }) => unknown;
+  };
 }) {
+  const [slow, setSlow] = useState(false);
+  const waiting = !!state.loading || !!state.busy;
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  const hasData = Array.isArray(state.data)
+    ? state.data.length > 0
+    : state.data !== undefined && state.data !== null;
+  const partial = !!state.error && hasData;
+
   return (
     <>
-      {(state.loading || state.busy) && <div className="aluna-loading" role="status">
-        <span>Cargando…</span>{state.loading && <div className="aluna-skeleton" aria-hidden="true" />}
-      </div>}
+      {(state.loading || state.busy) && (
+        <div className="aluna-loading" role="status" aria-live="polite">
+          <span>{state.loading ? "Cargando…" : "Procesando…"}</span>
+          {state.loading && <div className="aluna-skeleton" aria-hidden="true" />}
+          {waiting && slow && (
+            <span className="aluna-loading-detail">
+              El servidor gratuito de Render puede tardar 50 segundos o más en iniciarse. La solicitud sigue en curso.
+            </span>
+          )}
+        </div>
+      )}
       {state.error && (
         <p className="live-error" role="alert">
-          <CircleAlert size={18} aria-hidden="true" /> <span>{state.error}</span>
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>
+            {partial && <strong>Se muestran los datos disponibles. </strong>}
+            {state.error}
+          </span>
+          {state.reload && state.retryable !== false && (
+            <button type="button" className="load-retry" onClick={() => void state.reload?.()}>
+              Reintentar
+            </button>
+          )}
         </p>
       )}
       {state.notice && (
@@ -56,8 +94,26 @@ export function Field({
 }
 export function Empty({ items, message = "Todavía no hay registros." }: { items: unknown[] | null; message?: string }) {
   return items?.length === 0 ? (
-    <p className="aluna-empty">{message}</p>
+    <p className="aluna-empty" role="status" aria-live="polite">{message}</p>
   ) : null;
+}
+
+export function LoadingStatus({ label }: { label: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <p className="aluna-loading" role="status" aria-live="polite">
+      {label}
+      {slow && (
+        <span className="aluna-loading-detail">
+          El servidor gratuito de Render puede tardar 50 segundos o más en iniciarse. La solicitud sigue en curso.
+        </span>
+      )}
+    </p>
+  );
 }
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return <span className="aluna-status" data-status={status}><span aria-hidden="true" />{label ?? statusLabel[status] ?? status}</span>;

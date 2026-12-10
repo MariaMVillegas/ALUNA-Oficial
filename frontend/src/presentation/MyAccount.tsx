@@ -133,7 +133,6 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
       <p>Administra tus datos personales, tu acceso y tus preferencias.</p>
     </header>
     <Feedback state={data} />
-    {data.error && <button className="aluna-button-primary" onClick={() => void data.reload()}>Reintentar</button>}
     {profile && <div className="account-layout">
       <aside className="account-summary" aria-label="Resumen del perfil">
         {visiblePhoto ? <img className="account-photo" src={`data:image/jpeg;base64,${visiblePhoto}`} alt="Foto de perfil" /> : <span className="account-photo" aria-hidden="true">{initials}</span>}

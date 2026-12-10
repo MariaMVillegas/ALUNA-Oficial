@@ -4,10 +4,11 @@ import { SearchResults } from "./SearchResults";
 import { ResetPassword } from "./Profile";
 import { authService, currentUser, dataService, type EmailChallenge } from "../application/services";
 import { VerificationFlow } from "./VerificationFlow";
-import { apiAsset } from "../infrastructure/http";
+import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { SpecialistTest } from "./SpecialistTest";
 import { useLoad } from "../application/hooks";
+import { Feedback, LoadingStatus } from "./ui";
 import type { SearchRequest } from "../application/search";
 import {
   emitFeedback,
@@ -181,6 +182,22 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function StartupScreen() {
+  return (
+    <main className="aluna-startup-screen" aria-busy="true">
+      <section className="aluna-startup-card" aria-labelledby="aluna-startup-title">
+        <Logo />
+        <span className="aluna-startup-spinner" aria-hidden="true" />
+        <h1 id="aluna-startup-title" className="sr-only">Cargando ALUNA</h1>
+        <LoadingStatus label="Conectando de forma segura con ALUNA…" />
+        <p className="aluna-startup-message">
+          Estamos preparando tu espacio de bienestar. La primera conexión puede tardar un poco.
+        </p>
+      </section>
+    </main>
+  );
+}
+
 function Title({
   children,
   eyebrow,
@@ -214,14 +231,60 @@ function MiniTitle({ children }: { children: ReactNode }) {
 }
 function UiStateBoundary({
   children,
+  state,
+  label,
+  onReset,
 }: {
   children: ReactNode;
-  state?: UiState;
-  label?: string;
-  role?: Role;
-  onReset?: () => void;
+  state: UiState;
+  label: string;
+  onReset: () => void;
 }) {
-  return <>{children}</>;
+  if (state === "ideal") return <>{children}</>;
+
+  const message: Record<Exclude<UiState, "ideal">, string> = {
+    empty: "No hay registros disponibles en esta sección.",
+    loading: "La información se está cargando.",
+    error: "No se pudo cargar la información de esta sección.",
+    partial: "Parte de la información está disponible; se conserva lo que ya se muestra.",
+  };
+  return (
+    <section
+      className={`ui-state-preview ui-state-${state}`}
+      aria-label={`${label}: estado simulado`}
+      aria-busy={state === "loading"}
+    >
+      <p role={state === "error" ? "alert" : "status"}>
+        <strong>Simulación local de estado.</strong> {message[state]} No se han creado datos ni enviado solicitudes de prueba.
+      </p>
+      {state === "partial" && children}
+      <button type="button" className="aluna-button-primary" onClick={onReset}>
+        Volver al estado real
+      </button>
+    </section>
+  );
+}
+
+function StateSimulator({
+  value,
+  onChange,
+}: {
+  value: UiState;
+  onChange: (value: UiState) => void;
+}) {
+  if (!import.meta.env.DEV) return null;
+  return (
+    <label className="state-switcher floating">
+      <span className="state-switcher-label">Simular estado</span>
+      <select aria-label="Simular estado" value={value} onChange={(event) => onChange(event.target.value as UiState)}>
+        <option value="ideal">Ideal</option>
+        <option value="empty">Vacío</option>
+        <option value="loading">Carga</option>
+        <option value="error">Error</option>
+        <option value="partial">Parcial</option>
+      </select>
+    </label>
+  );
 }
 
 const scrollToSection = (id: string) =>
@@ -437,15 +500,8 @@ function Landing({ go, onReturn, onSpecialistTest }: {
               Escribir en el muro
             </Button>}
           </div>
-          {wall.loading ? (
-            <p className="mt-5 text-sm text-muted" role="status">
-              Cargando mensajes aprobados…
-            </p>
-          ) : wall.error ? (
-            <p className="mt-5 text-sm text-danger" role="alert">
-              No se pudieron cargar los mensajes: {wall.error}
-            </p>
-          ) : wall.data?.length ? (
+          <Feedback state={wall} />
+          {wall.data?.length ? (
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {wall.data.map((post) => (
                 <Card key={post.id} className="soft-card min-w-0">
@@ -459,7 +515,7 @@ function Landing({ go, onReturn, onSpecialistTest }: {
                 </Card>
               ))}
             </div>
-          ) : (
+          ) : wall.data && (
             <p className="mt-5 text-sm text-muted">
               Aún no hay mensajes aprobados. Vuelve pronto para leer a la
               comunidad.
@@ -738,6 +794,7 @@ function Auth({ view, go, enter }: {
           {hint("accepted")}
         </div>}
         {formError && <Alert color="failure" role="alert">{formError}</Alert>}
+        <Feedback state={{ busy }} />
         <Button type="submit" disabled={busy} className="btn-primary w-full">
           {busy ? "Procesando…" : login ? "Iniciar sesión" : register ? "Crear cuenta" : "Enviar instrucciones"}
         </Button>
@@ -807,6 +864,7 @@ function Workspace({
   role,
   profileVersion,
   uiState,
+  onResetUiState,
   logout,
   search,
   onVisitLanding,
@@ -815,6 +873,7 @@ function Workspace({
   role: Role;
   profileVersion: number;
   uiState: UiState;
+  onResetUiState: () => void;
   logout: () => void;
   search: ReactNode;
   onVisitLanding: () => void;
@@ -1043,7 +1102,7 @@ function Workspace({
           <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={onVisitLanding}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
-          <UiStateBoundary state={uiState} label={page} role={role}>
+          <UiStateBoundary state={uiState} label={page} onReset={onResetUiState}>
             {page === "Búsqueda" ? (
               <SearchResults query={query} />
             ) : (
@@ -1062,14 +1121,21 @@ export default function App({ children }: { children?: ReactNode }) {
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
   const returnPosition = useRef<{ scroll: number; source: HTMLElement | null }>({ scroll: 0, source: null });
-  const uiState: UiState = "ideal";
+  const [simulatedState, setSimulatedState] = useState<UiState>("ideal");
+  const uiState: UiState = import.meta.env.DEV ? simulatedState : "ideal";
   const [ready, setReady] = useState(false);
   const [reset, setReset] = useState<string | null>(null);
   const [activation, setActivation] = useState<string | null>(null);
   const [profileVersion, refreshProfile] = useState(0);
   const [sessionError, setSessionError] = useState("");
-  const loadingStatus = useRef<HTMLParagraphElement>(null);
+  const [startupError, setStartupError] = useState("");
+  const [startupRetryable, setStartupRetryable] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const loadingStatus = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let active = true;
+    setStartupError("");
+    setStartupRetryable(false);
     loadingStatus.current?.removeAttribute("data-i18n-pending");
     const url = new URL(window.location.href);
     setReset(url.searchParams.get("reset"));
@@ -1083,9 +1149,18 @@ export default function App({ children }: { children?: ReactNode }) {
     }
     authService
       .me({ allowAnonymous: true })
-      .then((u) => setRole(u.role))
-      .catch(() => {})
-      .finally(() => setReady(true));
+      .then((u) => {
+        if (active) setRole(u.role);
+      })
+      .catch((error: unknown) => {
+        if (active && (!(error instanceof HttpError) || error.status !== 401)) {
+          setStartupError((error as Error).message);
+          setStartupRetryable(error instanceof HttpError ? error.retryable : true);
+        }
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
     const expired = () => {
       setRole(null);
       setVisitingLanding(false);
@@ -1096,10 +1171,15 @@ export default function App({ children }: { children?: ReactNode }) {
     window.addEventListener("aluna:unauthorized", expired);
     window.addEventListener("aluna:profile", updated);
     return () => {
+      active = false;
       window.removeEventListener("aluna:unauthorized", expired);
       window.removeEventListener("aluna:profile", updated);
     };
-  }, []);
+  }, [sessionAttempt]);
+  const retrySession = () => {
+    setReady(false);
+    setSessionAttempt((attempt) => attempt + 1);
+  };
   const screen = useMemo(() => {
     if (role)
       return (
@@ -1108,6 +1188,7 @@ export default function App({ children }: { children?: ReactNode }) {
           role={role}
           profileVersion={profileVersion}
           uiState={uiState}
+          onResetUiState={() => setSimulatedState("ideal")}
           search={children}
           initialQuestionnaireRequest={initialQuestionnaireRequest}
           onVisitLanding={() => {
@@ -1141,24 +1222,24 @@ export default function App({ children }: { children?: ReactNode }) {
   }, [publicView, role, uiState, profileVersion, children, visitingLanding, initialQuestionnaireRequest]);
 
   if (!ready)
-    return (
-      <p ref={loadingStatus} data-i18n-pending="" className="p-8" role="status">
-        Cargando ALUNA…
-      </p>
-    );
+    return <div ref={loadingStatus} data-i18n-pending=""><StartupScreen /></div>;
   if (reset)
     return (
-      <ResetPassword
-        token={reset}
-        done={() => {
-          window.history.replaceState({}, "", window.location.pathname);
-          setReset(null);
-          setPublicView("login");
-        }}
-      />
+      <InteractionShell>
+        {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
+        <ResetPassword
+          token={reset}
+          done={() => {
+            window.history.replaceState({}, "", window.location.pathname);
+            setReset(null);
+            setPublicView("login");
+          }}
+        />
+      </InteractionShell>
     );
   if (activation) return (
     <InteractionShell>
+      {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <AuthFrame go={() => { setActivation(null); setPublicView("login"); }}
         register title="Activa tu cuenta">
         <VerificationFlow invitation={activation} done={() => {
@@ -1171,6 +1252,8 @@ export default function App({ children }: { children?: ReactNode }) {
   if (role)
     return (
       <InteractionShell>
+        <StateSimulator value={simulatedState} onChange={setSimulatedState} />
+        {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         {sessionError && <p role="alert">{sessionError}</p>}
         {screen}
         {visitingLanding && <Landing onSpecialistTest={role === "student" ? () => {
@@ -1197,7 +1280,9 @@ export default function App({ children }: { children?: ReactNode }) {
 
   return (
     <InteractionShell>
-      <UiStateBoundary state={uiState} label={publicLabel}>
+      <StateSimulator value={simulatedState} onChange={setSimulatedState} />
+      {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
+      <UiStateBoundary state={uiState} label={publicLabel} onReset={() => setSimulatedState("ideal")}>
         {screen}
       </UiStateBoundary>
     </InteractionShell>

@@ -85,6 +85,7 @@ function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input
         {students.data?.filter((s) => s.id === student || normalizeSearch(`${s.name} ${s.career}`).includes(normalizeSearch(query))).map((s) =>
           <option key={s.id} value={s.id}>{s.name}{s.career ? " · " + s.career : ""}</option>)}
       </select></Field>
+      {students.data && <Empty items={students.data.filter((s) => s.id === student || normalizeSearch(`${s.name} ${s.career}`).includes(normalizeSearch(query)))} message="No hay usuarios que coincidan con esta búsqueda." />}
     </>}
     <div className="live-actions">
       <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>Previsualizar</button>

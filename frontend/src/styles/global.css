@@ -346,6 +346,107 @@ textarea {
   background-color: var(--color-page);
 }
 
+.state-switcher:focus-within,
+.load-retry:focus-visible,
+.ui-state-preview button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.ui-state-preview {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: var(--color-ink);
+}
+
+.ui-state-preview p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ui-state-loading { border-inline-start: 4px solid var(--color-primary); }
+.ui-state-error { border-inline-start: 4px solid var(--color-danger); }
+.ui-state-partial { width: 100%; }
+
+.aluna-startup-screen {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 2rem);
+  background: var(--color-page);
+}
+
+.aluna-startup-card {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  width: min(100%, 32rem);
+  padding: clamp(1.5rem, 6vw, 3rem);
+  border: 1px solid var(--color-line);
+  border-radius: 1.5rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: center;
+  box-shadow: 0 1.5rem 4rem rgb(40 43 90 / 8%);
+}
+
+.aluna-startup-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--color-lavender);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: aluna-startup-spin .9s linear infinite;
+}
+
+.aluna-startup-card .aluna-loading {
+  justify-items: center;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.aluna-startup-message {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+@keyframes aluna-startup-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aluna-startup-spinner { animation: none; }
+}
+
+.aluna-loading-detail {
+  display: block;
+  flex-basis: 100%;
+  margin-top: .35rem;
+  color: var(--color-muted);
+  font-size: .9rem;
+}
+
+.load-retry {
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  margin-inline-start: auto;
+}
+
+.live-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
 .state-switcher-popover {
   position: relative;
 }

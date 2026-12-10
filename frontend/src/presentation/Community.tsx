@@ -118,6 +118,7 @@ function Comments({ id }: { id: string }) {
     <div>
       <Feedback state={data} />
       <Feedback state={action} />
+      <Empty items={data.data} message="Todavía no hay comentarios en esta publicación." />
       {data.data?.map((c) => (
         <p className="live-row" key={c.id}>
           {c.body} · {statusLabel[c.status]}
@@ -338,7 +339,7 @@ export function Content({
         <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>Todos</button>
         {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
       </div>}
-      {!data.loading && !data.error && <Empty items={rows} message="No se encontraron resultados." />}
+      {data.data && <Empty items={rows ?? []} message="No se encontraron resultados." />}
       {!!rows.length && <div className="rf21-grid">{rows.map((item) => <article key={item.id} className="rf21-card">
         <img src={kind === "story" ? storyCover(item) : resourceCover(item.category)} alt="" loading="lazy" />
         {!!item.published && <button type="button" className="rf21-heart" aria-label={item.favorite ? "Quitar favorito" : "Guardar favorito"} aria-pressed={!!item.favorite} disabled={action.busy} onClick={(event) => toggleFavorite(item, event.currentTarget)}><Heart size={19} aria-hidden="true" fill={item.favorite ? "currentColor" : "none"} /></button>}

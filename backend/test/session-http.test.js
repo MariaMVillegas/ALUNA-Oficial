@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { app } from "../src/app.js";
+import { pool } from "../src/infrastructure/database.js";
+import { repo } from "../src/infrastructure/repository.js";
+import { auth } from "../src/application/auth-service.js";
 
 test("CORS permite el frontend configurado y logout limpia la cookie", async () => {
   const origin = process.env.FRONTEND_URL || "http://localhost:4321";
@@ -34,6 +37,88 @@ test("CORS permite el frontend configurado y logout limpia la cookie", async () 
       headers: { Origin: "https://evil.example" },
     });
     assert.equal(forbidden.status, 403);
+
+    const unauthenticated = await fetch(`${base}/auth/me`, {
+      headers: { Origin: origin },
+    });
+    assert.equal(unauthenticated.status, 401);
+    assert.deepEqual(await unauthenticated.json(), {
+      error: "Inicia sesión para continuar.",
+    });
+
+    const originalCurrent = auth.current;
+    auth.current = async () => ({ id: "student", role: "student" });
+    try {
+      const unauthorizedRole = await fetch(`${base}/users`, {
+        headers: { Origin: origin },
+      });
+      assert.equal(unauthorizedRole.status, 403);
+      assert.ok((await unauthorizedRole.json()).error);
+    } finally {
+      auth.current = originalCurrent;
+    }
+
+    const invalid = await fetch(`${base}/auth/login`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    assert.equal(invalid.status, 400);
+    assert.ok((await invalid.json()).error);
+
+    const originalCurrentForUnknownRoute = auth.current;
+    auth.current = async () => ({ id: "student", role: "student" });
+    try {
+      const missingRoute = await fetch(`${base}/not-a-route`, {
+        headers: { Origin: origin },
+      });
+      assert.equal(missingRoute.status, 404);
+      assert.ok((await missingRoute.json()).error);
+    } finally {
+      auth.current = originalCurrentForUnknownRoute;
+    }
+
+    const originalExecute = repo.execute;
+    repo.execute = async () => [];
+    try {
+      const empty = await fetch(`${base}/posts/public`, {
+        headers: { Origin: origin },
+      });
+      assert.equal(empty.status, 200);
+      assert.deepEqual(await empty.json(), { data: [] });
+
+      const originalCurrent = auth.current;
+      auth.current = async () => ({ id: "professional", role: "professional" });
+      try {
+        const missingResource = await fetch(
+          `${base}/professionals/00000000-0000-4000-8000-000000000000/photo`,
+          { headers: { Origin: origin } },
+        );
+        assert.equal(missingResource.status, 404);
+        assert.ok((await missingResource.json()).error);
+      } finally {
+        auth.current = originalCurrent;
+      }
+    } finally {
+      repo.execute = originalExecute;
+    }
+
+    const originalQuery = pool.query;
+    const originalConsoleError = console.error;
+    pool.query = () => Promise.reject(new Error("database unavailable"));
+    console.error = () => {};
+    try {
+      const failure = await fetch(`${base}/health`, {
+        headers: { Origin: origin },
+      });
+      assert.equal(failure.status, 500);
+      assert.deepEqual(await failure.json(), {
+        error: "No se pudo completar la operación.",
+      });
+    } finally {
+      pool.query = originalQuery;
+      console.error = originalConsoleError;
+    }
   } finally {
     await new Promise((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

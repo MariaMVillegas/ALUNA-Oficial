@@ -112,7 +112,7 @@ export function ProfessionalProfile({ person, slots, back, onSelect, photoSrc }:
         <aside className="directory-agenda specialist-agenda">
           <h3><CalendarDays size={20} aria-hidden="true" /> Disponibilidad</h3>
           <Feedback state={slots} />
-          {!slots.loading && !slots.error && <Empty items={available} message="Este profesional no tiene horarios disponibles por ahora." />}
+          {slots.data && <Empty items={available} message="Este profesional no tiene horarios disponibles por ahora." />}
           {!!modalities.length && <Field label="Modalidad">
             <select value={modality} onChange={(event) => { setModality(event.target.value); setDay(""); setSelected(""); }}>
               <option value="">Todas</option>
@@ -191,7 +191,7 @@ export function ProfessionalDirectory({ professionals, slots, onProfile }: {
     </div>
     <Feedback state={professionals} />
     <Feedback state={slots} />
-    {!professionals.loading && !professionals.error && <Empty items={matches} message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
+    {professionals.data && <Empty items={matches} message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
     <div className="directory-grid">
       {matches.map((person) => {
         const schedule = schedules.get(person.id) ?? [];
@@ -213,7 +213,7 @@ export function ProfessionalDirectory({ professionals, slots, onProfile }: {
             })}</div></div>
             <div><span>Próxima disponibilidad</span><strong>{formatDate(parseDateTime(next.starts_at))} · {formatTime(parseDateTime(next.starts_at))}</strong></div>
             <button type="button" className="aluna-button-primary" onClick={() => onProfile(person)}>Agendar</button>
-          </div> : !slots.loading && !slots.error && <p className="directory-no-slots"><CalendarDays size={17} aria-hidden="true" /> Sin horarios disponibles</p>}
+          </div> : slots.data && <p className="directory-no-slots" role="status"><CalendarDays size={17} aria-hidden="true" /> Sin horarios disponibles</p>}
         </article>;
       })}
     </div>

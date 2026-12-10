@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, Heart, Pause, Play, Timer, Volume2, VolumeX } from
 import { apiAsset } from '../infrastructure/http';
 import type { Row } from '../domain/models';
 import { emitFeedback } from '../application/feedback';
+import { Feedback } from './ui';
 import './story-player.css';
 
 const covers: Record<string, string> = {
@@ -19,6 +20,7 @@ export function storyAudioUrl(url: unknown): string | undefined {
 }
 const clock = (s: number) => `${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
 export function StoryPlayer({ story, close, favorite }: {story: Row; close: () => void; favorite: () => void}) {
+  const src = storyAudioUrl(story.url);
   const audio = useRef<HTMLAudioElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const [playing,setPlaying] = useState(false);
@@ -31,7 +33,17 @@ export function StoryPlayer({ story, close, favorite }: {story: Row; close: () =
   const [reading,setReading] = useState(false);
   const [message,setMessage] = useState('');
   const [failed,setFailed] = useState(false);
-  const src = storyAudioUrl(story.url);
+  const [audioLoading,setAudioLoading] = useState(!!src);
+  useEffect(() => {
+    if (!audioLoading) return;
+    const timeout = window.setTimeout(() => {
+      setPlaying(false);
+      setAudioLoading(false);
+      setFailed(true);
+      setMessage('No recibimos el audio después de 90 segundos. Puedes reintentarlo o leer la versión en texto.');
+    }, 90_000);
+    return () => window.clearTimeout(timeout);
+  }, [audioLoading]);
   useEffect(() => { if(audio.current) audio.current.volume = volume; },[volume]);
   useEffect(() => { const a=audio.current; return () => { a?.pause(); }; },[]);
   useEffect(() => {
@@ -52,16 +64,18 @@ export function StoryPlayer({ story, close, favorite }: {story: Row; close: () =
     try { setMessage(''); await a.play(); }
     catch { setMessage('No se pudo reproducir el audio. Revisa el archivo o la conexión.'); emitFeedback('error','No se pudo reproducir el cuento.',playButton.current || undefined); }
   }
-  return <section className="rf21-player" aria-label="Reproductor de cuentos">
+  return <section className="rf21-player" aria-label="Reproductor de cuentos" aria-busy={audioLoading}>
     <button className="rf21-back" onClick={close}><ArrowLeft size={17}/> Volver</button>
     <div className="rf21-player-inner">
       <p className="rf21-category">{story.category}</p><h2 translate="no">{story.title}</h2><p>Narración para tu bienestar</p>
       {src ? <>
         <audio ref={audio} src={src} preload="metadata" muted={muted}
-          onLoadedMetadata={e=>{const d=e.currentTarget.duration;setDuration(Number.isFinite(d)?d:0);setFailed(false);}}
+          onLoadStart={()=>setAudioLoading(true)}
+          onLoadedMetadata={e=>{const d=e.currentTarget.duration;setDuration(Number.isFinite(d)?d:0);setFailed(false);setAudioLoading(false);setMessage('');}}
           onTimeUpdate={e=>setPosition(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
           onEnded={()=>{setPlaying(false);setMinutes(null);setMessage('El cuento ha finalizado.');}}
-          onError={()=>{setFailed(true);setMessage('Audio no disponible. Puedes leer la versión en texto.');}} />
+          onError={()=>{setPlaying(false);setFailed(true);setAudioLoading(false);setMessage('Audio no disponible. Puedes leer la versión en texto.');}} />
+        <Feedback state={{ loading: audioLoading }} />
         <input className="rf21-progress" type="range" aria-label="Posición del audio" min={0} max={duration||1} step={0.1} value={position} disabled={!duration} onChange={e=>{const n=Number(e.target.value);if(audio.current)audio.current.currentTime=n;setPosition(n);}}/>
         <div className="rf21-time"><span>{clock(position)}</span><span>{clock(duration)}</span></div>
         <div className="rf21-actions">
@@ -80,8 +94,9 @@ export function StoryPlayer({ story, close, favorite }: {story: Row; close: () =
           </select>
         </label>
         {remaining!==null && <p>Tiempo restante: {clock(remaining)}</p>}
-      </>:<p>Este cuento todavía no tiene audio asociado.</p>}
-      <p role="status" className="rf21-message">{message}</p>
+        {failed && <button type="button" onClick={()=>{if(!audio.current)return;setFailed(false);setAudioLoading(true);setMessage('');audio.current.load();}}>Reintentar audio</button>}
+      </>:<p role="status">Este cuento todavía no tiene audio asociado. Puedes leer la versión en texto.</p>}
+      <p role="status" aria-live="polite" className="rf21-message">{message}</p>
       <button className="rf21-read" aria-expanded={reading} onClick={()=>setReading(v=>!v)}><BookOpen size={18}/> {reading?'Ocultar versión en texto':'Leer versión en texto'}</button>
       {reading && <article className="rf21-text" translate="no"><h3>{story.title}</h3><p>{story.body}</p></article>}
     </div>

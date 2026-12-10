@@ -214,7 +214,7 @@ export function Accounts({ role }: { role: Role }) {
           </tbody>
         </table>
       </div>
-      <Empty items={rows} />
+      <Empty items={list.data ? rows : null} message="No hay cuentas que coincidan con esta búsqueda y filtro." />
       <button onClick={() => list.reload({ feedback: true })}>Actualizar</button>
       {confirm && (
         <Confirm

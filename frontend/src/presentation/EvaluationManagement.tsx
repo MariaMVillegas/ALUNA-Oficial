@@ -59,7 +59,7 @@ export function ProfessionalEvaluations() {
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
         <Field label="Estado"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Todos</option>
           {Object.entries(reviewStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div>
-      {!queue.loading && !queue.error && <Empty items={rows ?? null} message="No hay evaluaciones autorizadas para este filtro." />}
+      {queue.data && <Empty items={rows ?? []} message="No hay evaluaciones autorizadas para este filtro." />}
       {rows?.map((row: QueueItem) => <article className="live-row evaluation-history" key={row.consent_id}>
         <strong translate="no">{row.name}</strong><span>{evaluationTitle(row)}</span><small>{when(row)}</small>
         <StatusBadge status={row.review_state === "reviewed" ? "completed" : "pending"} label={reviewStatus[row.review_state]} />
@@ -117,6 +117,7 @@ export function AdminEvaluations() {
         save={async (input) => {
           if (await action.run(async () => { await service.version(input); await data.reload(); }, "Versión guardada para validación.")) edit(undefined);
         }} />}
+      {result && <Empty items={result.catalog} message="Todavía no hay cuestionarios en el catálogo." />}
       {result?.catalog.map((v) => <article key={v.id} className="live-row evaluation-history">
         <strong>{v.title}</strong><small>{v.category} · {v.version}</small><StatusBadge status={v.state} label={versionStatus[v.state]} />
         <button onClick={() => edit(v)}>Crear nueva versión</button>
@@ -135,9 +136,11 @@ export function AdminEvaluations() {
         <Field label="Usuario"><select required value={student} onChange={(e) => setStudent(e.target.value)}><option value="">Selecciona un usuario</option>
           {result.people.filter((p) => p.role === "student").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></Field>
+        <Empty items={result.people.filter((p) => p.role === "student")} message="No hay usuarios disponibles para asignar." />
         <Field label="Profesional"><select name="professional" defaultValue={current}><option value="">Sin asignación</option>
           {result.people.filter((p) => p.role === "professional").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></Field>
+        <Empty items={result.people.filter((p) => p.role === "professional")} message="No hay profesionales disponibles para asignar." />
         <button disabled={!student || action.busy}>Guardar asignación</button>
       </form>
     </Panel>}

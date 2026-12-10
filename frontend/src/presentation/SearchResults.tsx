@@ -38,8 +38,7 @@ export function SearchResults({ query }: { query: string }) {
     <Panel title="Resultados de búsqueda">
       <p>Consulta: <span translate="no">{query}</span></p>
       <Feedback state={data} />
-      {data.error && <button type="button" onClick={() => void data.reload()}>Reintentar</button>}
-      {!data.loading && !data.error && (
+      {data.data !== null && (
         <>
           <p role="status">
             {matches.length === 0

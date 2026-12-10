@@ -30,7 +30,7 @@ function Upcoming({ role, navigate, count }: { role: "student" | "professional";
     <Panel title="Próximas citas" className="bento-appointments">
       {count !== undefined && <span className="aluna-category dashboard-count">{count} <span>Citas programadas</span></span>}
       <Feedback state={appointments} />
-      {!appointments.loading && !appointments.error && <Empty items={upcoming ?? null} message="No tienes próximas citas." />}
+      {appointments.data && <Empty items={upcoming ?? []} message="No tienes próximas citas." />}
       {upcoming?.slice(0, 3).map((item) => (
         <div className="dashboard-list-row" key={item.id}>
           <span className="aluna-icon-tile"><CalendarDays size={20} aria-hidden="true" /></span>
@@ -71,7 +71,7 @@ function StudentOverview({ navigate }: { navigate: Navigate }) {
           <Heart size={18} aria-hidden="true" /><span><small>Actividad sugerida</small><strong>{nextActivity}</strong></span><ArrowRight size={15} aria-hidden="true" />
         </button>}
         <Feedback state={catalog} />
-        {!catalog.loading && !catalog.error && <Empty items={resources ?? null} message="Todavía no hay recursos publicados." />}
+        {catalog.data && <Empty items={resources ?? []} message="Todavía no hay recursos publicados." />}
         {resources?.map((item) => <div className="dashboard-list-row" key={item.id}><span className="aluna-icon-tile"><BookOpen size={18} aria-hidden="true" /></span><div><strong translate="no">{item.title}</strong><p>{item.category}</p></div></div>)}
         <button className="aluna-link-button" onClick={() => navigate("Recursos")}>Explorar recursos <ArrowRight size={16} aria-hidden="true" /></button>
       </Panel>

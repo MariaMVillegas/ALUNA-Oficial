@@ -144,7 +144,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView }: {
         </label>
       </div>
       <Feedback state={professionals} />
-      {!professionals.loading && !professionals.error && <Empty items={matches}
+      {professionals.data && <Empty items={matches}
         message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
       {!!matches.length && <ul className="booking-people-list">
         {matches.map((candidate) => {
@@ -212,7 +212,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView }: {
             </button>)}
           </div>
         </fieldset>}
-        {!slots.loading && !slots.error && !hours.length && <p className="aluna-empty">No hay horarios disponibles para esta selección.</p>}
+        {slots.data && !hours.length && <p className="aluna-empty" role="status">No hay horarios disponibles para esta selección.</p>}
         <form className="booking-form" onSubmit={(event) => {
           event.preventDefault();
           if (person && selection && !slots.loading) move(2);
@@ -391,7 +391,7 @@ export function Appointments({
           <TabItem title="Próximas citas" icon={Clock}>
           <div className="student-appointment-stack">
           <Feedback state={list} />
-          {next ? renderStudentCard(next, true) : !list.loading && !list.error && <div className="student-appointment student-appointment-featured"><p>No tienes citas próximas.</p></div>}
+          {next ? renderStudentCard(next, true) : list.data && <div className="student-appointment student-appointment-featured" role="status"><p>No tienes citas próximas.</p></div>}
           <details className="disclosure-section">
             <summary>Otras citas ({others.length}) <ChevronDown size={18} aria-hidden="true" /></summary>
             <div className="student-disclosure-body">

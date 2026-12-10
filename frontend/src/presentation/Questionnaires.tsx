@@ -108,7 +108,7 @@ function QuestionnaireStatus({ label, complete = false, closed = false }: { labe
 }
 
 function QuestionnaireEmpty({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
-  return <div className="student-questionnaire-empty">
+  return <div className="student-questionnaire-empty" role="status" aria-live="polite">
     <span className="student-questionnaire-icon"><Icon aria-hidden="true" /></span>
     <p>{children}</p>
   </div>;
@@ -191,7 +191,6 @@ export function InitialQuestionnaire({ navigate }: { navigate: (page: string) =>
   if (opening.data) return <StudentQuestionnaires initialId={opening.data.id} navigate={navigate} />;
   return <Panel title={originalTitle}>
     <Feedback state={opening} />
-    {opening.error && <button type="button" onClick={() => void opening.reload()}>Reintentar</button>}
     <button type="button" onClick={() => navigate("Cuestionarios")}>Ver todos los cuestionarios</button>
   </Panel>;
 }
@@ -267,7 +266,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
     </div>
     <Card theme={cardTheme} className="student-questionnaire-card">
       <QuestionnaireHeading icon={ClipboardList} title="Cuestionarios disponibles" description="Explora y completa los cuestionarios para conocer tu bienestar." />
-      {!data.loading && !data.error && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>No hay cuestionarios para este filtro.</QuestionnaireEmpty>}
+      {result && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>No hay cuestionarios para este filtro.</QuestionnaireEmpty>}
       {catalog.map((v) => {
         const saved = result && candidate(result, v);
         const count = fromJSON<Question[]>(v.questions).length;
@@ -291,7 +290,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
     <div className="student-questionnaire-columns">
       <Card theme={cardTheme} className="student-questionnaire-card">
         <QuestionnaireHeading icon={Clock3} title="Historial" description="Revisa los cuestionarios que ya completaste." />
-        {!data.loading && !data.error && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>Todavía no hay registros.</QuestionnaireEmpty>}
+        {result && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>Todavía no hay registros.</QuestionnaireEmpty>}
         {history.length > 0 && <ListGroup className="student-questionnaire-list">{history.map((row) => <li className="student-questionnaire-record" key={row.id}>
           <span className="student-questionnaire-icon"><ClipboardCheck aria-hidden="true" /></span>
           <div className="student-questionnaire-summary">
