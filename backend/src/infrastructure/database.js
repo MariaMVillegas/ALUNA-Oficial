@@ -1,4 +1,13 @@
+import { readFileSync } from "node:fs";
 import mysql from "mysql2/promise";
+
+const sslEnabled = process.env.DB_SSL === "true";
+const sslCaPath = process.env.DB_SSL_CA;
+
+if (sslEnabled && !sslCaPath) {
+  throw new Error("DB_SSL_CA debe apuntar al archivo CA de MySQL cuando DB_SSL=true.");
+}
+
 export const pool = mysql.createPool({
   host: process.env.DB_HOST || "127.0.0.1",
   port: Number(process.env.DB_PORT || 3306),
@@ -9,9 +18,9 @@ export const pool = mysql.createPool({
   timezone: "Z",
   dateStrings: true,
   charset: "utf8mb4",
-    ...(process.env.DB_SSL === "true" ? {
+  ...(sslEnabled ? {
     ssl: {
-      ca: process.env.DB_SSL_CA,
+      ca: readFileSync(sslCaPath, "utf8"),
       rejectUnauthorized: true,
       verifyIdentity: true,
     },

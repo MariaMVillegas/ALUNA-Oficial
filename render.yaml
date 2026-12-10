@@ -14,7 +14,7 @@ services:
       - key: PORT
         value: "3003"
       - key: FRONTEND_URL
-        value: https://aluna-web.onrender.com
+        value: https://aluna-web-978p.onrender.com
       - key: ALUNA_DEV_DEMO_ACCOUNTS
         value: "false"
       - key: DB_HOST
@@ -30,7 +30,7 @@ services:
       - key: DB_SSL
         value: "true"
       - key: DB_SSL_CA
-        sync: false
+        value: /etc/secrets/ca.pem
       - key: EMAIL_OTP_SECRET
         generateValue: true
       - key: SMTP_HOST
