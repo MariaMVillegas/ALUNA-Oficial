@@ -2,23 +2,19 @@ services:
   - type: web
     name: aluna-api
     runtime: node
-    plan: 0.5c-512mb
+    plan: free
     region: oregon
     rootDir: backend
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: aluna-story-audio
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: "3003"
       - key: FRONTEND_URL
         value: https://aluna-web.onrender.com
-      - key: STORY_AUDIO_DIRECTORY
-        value: /var/data/story-audio
       - key: ALUNA_DEV_DEMO_ACCOUNTS
         value: "false"
       - key: DB_HOST
@@ -32,13 +28,15 @@ services:
       - key: DB_NAME
         sync: false
       - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_CA
         sync: false
       - key: EMAIL_OTP_SECRET
         generateValue: true
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        value: "587"
+        value: "2525"
       - key: SMTP_SECURE
         value: "false"
       - key: SMTP_USER
