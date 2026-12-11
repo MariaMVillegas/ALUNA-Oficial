@@ -156,7 +156,7 @@ export function Accounts({ role }: { role: Role }) {
           </div>
         </form>
       )}
-      <div className="live-scroll">
+      <div className="live-scroll" role="region" aria-label="Tabla de usuarios desplazable" tabIndex={0}>
         <table>
           <thead>
             <tr>

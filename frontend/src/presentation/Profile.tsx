@@ -64,7 +64,7 @@ export function Audit() {
     <Panel title="Auditoría de operaciones">
       <Feedback state={data} />
       <Empty items={data.data} />
-      <div className="live-scroll">
+      <div className="live-scroll" role="region" aria-label="Tabla del perfil desplazable" tabIndex={0}>
         <table>
           <thead>
             <tr>

@@ -481,3 +481,236 @@ button.wall-send[data-wall-state="pending"]::after { display: none; }
   .aluna-skeleton, button[data-feedback="progress"]::after { animation: none; }
   .rf21-card:hover { transform: none; }
 }
+
+@media (max-width: 63.999rem) {
+  .sidebar {
+    width: min(16rem, calc(100vw - 3rem));
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem
+      max(var(--accessibility-panel-bottom), 1rem);
+  }
+
+  .topbar {
+    gap: .5rem;
+    padding-inline: max(.75rem, env(safe-area-inset-left))
+      max(.75rem, env(safe-area-inset-right));
+  }
+
+  .topbar-page { flex: 1 1 auto; }
+  .topbar-tools { flex: 0 0 auto; }
+}
+
+@media (max-width: 47.999rem) {
+  .public-nav {
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem max(1rem, env(safe-area-inset-left));
+  }
+
+  .public-nav .font-title {
+    display: block;
+    font-size: 1.15rem;
+  }
+
+  .landing-nav-links {
+    min-width: 0;
+    gap: .15rem;
+  }
+
+  .landing-nav-links a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  .landing-nav-actions {
+    min-width: 0;
+    gap: .35rem;
+  }
+
+  .landing-nav-actions > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: .65rem;
+  }
+
+  .workspace {
+    min-width: 0;
+    padding: 1rem max(1rem, env(safe-area-inset-left))
+      calc(4.5rem + env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-right));
+  }
+
+  .auth-page {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(.75rem, env(safe-area-inset-top))
+      max(.75rem, env(safe-area-inset-right))
+      max(.75rem, env(safe-area-inset-bottom))
+      max(.75rem, env(safe-area-inset-left));
+  }
+
+  .auth-shell {
+    width: 100%;
+    border-radius: 1.25rem;
+  }
+
+  .auth-visual-panel { padding: clamp(1rem, 5vw, 1.5rem); }
+
+  .auth-shell > div:last-child { padding: clamp(.5rem, 3vw, 1.25rem); }
+
+  .auth-shell .soft-card > div { padding: clamp(.75rem, 4vw, 1.25rem); }
+
+  .live-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .live-scroll table { width: max-content; min-width: 100%; }
+
+  .live-scroll:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .live-panel,
+  .live-panel > *,
+  .workspace > * { min-width: 0; }
+
+  .live-panel :is(button, a, summary) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .live-panel :is(input, select, textarea) { max-width: 100%; }
+
+  .live-dialog.live-confirm,
+  .live-dialog[open] {
+    width: min(100% - 1rem, 34rem);
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: clamp(.85rem, 4vw, 1.5rem);
+    overscroll-behavior: contain;
+  }
+
+  .student-questionnaire-wizard-actions { justify-content: flex-start; }
+
+  .student-questionnaire-wizard-actions > div {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .directory-filters > div {
+    right: 0;
+    max-width: calc(100vw - 2rem);
+  }
+
+  .rf21-player {
+    min-height: 0;
+    padding: clamp(1rem, 4vw, 1.5rem);
+  }
+
+  .rf21-timer { max-width: 100%; }
+
+  .aluna-session-check {
+    padding-inline: max(.75rem, env(safe-area-inset-left))
+      max(.75rem, env(safe-area-inset-right));
+    text-align: center;
+  }
+}
+
+@media (max-width: 39.999rem) {
+  #aluna-content {
+    min-width: 320px;
+    max-width: 100%;
+  }
+
+  .public-nav {
+    align-items: flex-start;
+    padding-inline: max(.75rem, env(safe-area-inset-left))
+      max(.75rem, env(safe-area-inset-right));
+  }
+
+  .public-nav > .flex.items-center { gap: .45rem; }
+
+  .public-nav .font-title { font-size: 1rem; }
+
+  .public-nav .landing-nav-actions {
+    flex: 1 1 calc(100% - 6rem);
+    justify-content: flex-end;
+  }
+
+  .public-nav .landing-nav-actions > button {
+    font-size: .82rem;
+    line-height: 1.2;
+  }
+
+  .landing-nav-links {
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-nav-links a { justify-content: flex-start; }
+
+  .topbar {
+    gap: .35rem;
+    padding-block: .5rem;
+  }
+
+  .topbar .aluna-search {
+    order: 2;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .topbar-page { overflow-wrap: anywhere; }
+  .topbar-tools { order: 1; gap: .15rem; }
+  .profile-menu { right: 0; max-width: calc(100vw - 1rem); }
+
+  .live-actions { align-items: stretch; }
+  .live-actions > button { max-width: 100%; }
+  .booking-summary > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+
+  .aluna-trend-labels { gap: .35rem; }
+  .aluna-trend-labels li { flex-wrap: wrap; }
+
+  .state-switcher.floating {
+    right: max(.5rem, env(safe-area-inset-right));
+    bottom: calc(8rem + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 5.5rem);
+  }
+
+  .state-switcher select {
+    min-width: 0;
+    max-width: min(10rem, 42vw);
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .public-nav .landing-nav-actions > button { padding-inline: .45rem; }
+  .aluna-intro { padding: 1rem; }
+  .booking-actions > button { flex: 1 1 100%; }
+}
+
+@media (max-width: 63.999rem) and (pointer: coarse) {
+  #aluna-content :is(button, [role="button"], summary),
+  .accessibility-trigger {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .live-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+    min-height: 44px;
+  }
+
+  .tab-row,
+  .underline-tabs,
+  .student-appointment-tabs [role="tablist"] {
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}

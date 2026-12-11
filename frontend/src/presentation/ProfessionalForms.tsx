@@ -130,7 +130,7 @@ export function ProfessionalForms() {
       <Field label="Estado"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Todos</option>
         {Object.entries(reviewStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field></div>
       <Empty items={rows ?? null} message="No hay respuestas generales autorizadas para este filtro." />
-      {!!rows?.length && <div className="live-scroll"><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
+      {!!rows?.length && <div className="live-scroll" role="region" aria-label="Respuestas autorizadas desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{rows.map((item) => <tr key={item.consent_id}><td>{item.name}</td><td>{item.career || "—"}</td><td>{evaluationTitle(item)}</td><td>{when(item)}</td>
           <td><StatusBadge status={item.review_state === "reviewed" ? "completed" : "pending"} label={reviewStates[item.review_state]} /></td>
           <td><button onClick={() => setReviewId(item.consent_id)}>Ver respuestas</button></td></tr>)}</tbody></table></div>}
@@ -163,7 +163,7 @@ export function ProfessionalForms() {
         {myForms.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
       {current && <p>Participación: {current.assigned_count ? Math.round(current.responded_count / current.assigned_count * 100) : 0} %</p>}
       <Feedback state={roster} /><Empty items={roster.data} message="Este formulario todavía no tiene destinatarios." />
-      {!!roster.data?.length && <div className="live-scroll"><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
+      {!!roster.data?.length && <div className="live-scroll" role="region" aria-label="Destinatarios del formulario desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{roster.data.map((item, i) => <tr key={i}><td>{item.name}</td><td>{dateLabel(item.assigned_at)}</td>
           <td>{item.submitted_at ? dateLabel(item.submitted_at) : "—"}</td><td>{states[item.response_state]}</td>
           <td>{item.consent_id ? <button onClick={() => setReviewId(item.consent_id!)}>Ver respuestas</button>

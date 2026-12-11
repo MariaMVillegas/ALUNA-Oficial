@@ -291,5 +291,15 @@ html[data-appearance="high"] .student-questionnaire-progress-track { background:
   .student-questionnaire-hero img { max-width: 16rem; justify-self: center; }
   .student-questionnaire-filters label { flex: 1 1 100%; }
   .student-questionnaire-catalog { grid-template-columns: auto minmax(0, 1fr); }
-  .student-questionnaire-catalog > button { grid-column: 2; }
+  .student-questionnaire-catalog > button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+  }
+  .student-questionnaire-record { grid-template-columns: auto minmax(0, 1fr); }
+  .student-questionnaire-record > button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+  }
 }

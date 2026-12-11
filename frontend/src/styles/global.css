@@ -1745,7 +1745,6 @@ textarea {
     margin-left: 0;
   }
   .public-nav { padding: 16px; }
-  .public-nav .font-title { display: none; }
   .hero-grid { min-height: auto; }
   .hero-art { min-height: 420px; }
   .note-one { left: 5%; top: 18%; }
@@ -1753,7 +1752,8 @@ textarea {
   .mood-card { align-items: flex-start; flex-direction: column; }
   .mood-row { width: 100%; }
   .mood-button { flex: 1; min-width: 72px; }
-  .stepper small { display: none; }
+  .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stepper > div { min-width: 0; overflow-wrap: anywhere; }
   .appointment-row > div,
   .recent-story > div,
   .alert-case > div,
