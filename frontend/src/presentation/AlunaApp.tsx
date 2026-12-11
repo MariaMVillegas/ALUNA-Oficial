@@ -35,6 +35,7 @@ import {
   TextInput,
 } from "flowbite-react";
 import {
+  Accessibility,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -179,6 +180,22 @@ function Logo({ compact = false }: { compact?: boolean }) {
         <div className="font-title text-xl font-bold text-ink">aluna</div>
       )}
     </div>
+  );
+}
+
+function AccessibilityToggle() {
+  return (
+    <button
+      type="button"
+      className="aluna-accessibility-toggle"
+      data-accessibility-trigger
+      aria-label="Accesibilidad"
+      aria-haspopup="dialog"
+      aria-controls="aluna-accessibility"
+      aria-expanded="false"
+    >
+      <Accessibility size={20} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -330,45 +347,117 @@ function LandingCards({ items }: { items: typeof landingSteps | typeof landingVa
   </div>;
 }
 
-function Landing({ go, onReturn, onSpecialistTest }: {
+function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
   go?: (view: PublicView) => void;
   onReturn?: () => void;
   onSpecialistTest?: () => void;
+  startupNotice?: ReactNode;
 }) {
   const wall = useLoad(() => dataService.publicPosts());
   const returnButton = useRef<HTMLButtonElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  const publicNav = useRef<HTMLDivElement>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => {
-    if (onReturn) returnButton.current?.focus({ preventScroll: true });
-  }, [onReturn]);
+    if (!onReturn) return;
+    if (!window.matchMedia("(min-width: 64rem)").matches && !mobileMenuOpen) {
+      setMobileMenuOpen(true);
+      return;
+    }
+    returnButton.current?.focus({ preventScroll: true });
+  }, [onReturn, mobileMenuOpen]);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileMenuOpen(false);
+      menuToggle.current?.focus();
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !publicNav.current?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [mobileMenuOpen]);
+  const closeMobileMenu = () => setMobileMenuOpen(false);
   return (
     <div className="aluna-landing min-h-screen bg-page">
-      <div className="public-nav">
+      <div className="public-nav" ref={publicNav}>
         <Logo />
-        <nav className="landing-nav-links" aria-label="Navegación de la página principal">
-          {landingLinks.map(([label, target, Icon]) => (
-            <a key={target} href={`#${target}`}><Icon size={17} aria-hidden="true" />{label}</a>
-          ))}
-        </nav>
-        <div className="landing-nav-actions flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {onReturn ? <Button ref={returnButton} size="sm" className="btn-primary" onClick={onReturn}>Volver al módulo</Button> : <>
-          <Button
-            color="light"
-            size="sm"
-            className="nav-ghost"
-            onClick={() => go?.("login")}
-          >
-            <LogIn className="mr-1.5" size={17} aria-hidden="true" /> Iniciar sesión
-          </Button>
-          <Button
-            size="sm"
-            className="btn-primary"
-            onClick={() => go?.("register")}
-          >
-            Crear mi cuenta
-          </Button>
-          </>}
+        <AccessibilityToggle />
+        <button
+          ref={menuToggle}
+          type="button"
+          className="landing-menu-toggle"
+          aria-label={mobileMenuOpen ? "Cerrar menú principal" : "Abrir menú principal"}
+          aria-controls="aluna-public-menu"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          {mobileMenuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+        </button>
+        <div id="aluna-public-menu" className="landing-nav-menu" data-open={mobileMenuOpen}>
+          <nav className="landing-nav-links" aria-label="Navegación de la página principal">
+            {landingLinks.map(([label, target, Icon]) => (
+              <a key={target} href={`#${target}`} onClick={closeMobileMenu}>
+                <Icon size={17} aria-hidden="true" />{label}
+              </a>
+            ))}
+          </nav>
+          <div className="landing-nav-actions flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {onReturn ? (
+              <Button
+                ref={returnButton}
+                size="sm"
+                className="btn-primary"
+                onClick={() => {
+                  closeMobileMenu();
+                  onReturn();
+                }}
+              >
+                Volver al módulo
+              </Button>
+            ) : <>
+              <Button
+                color="light"
+                size="sm"
+                className="nav-ghost"
+                onClick={() => {
+                  closeMobileMenu();
+                  go?.("login");
+                }}
+              >
+                <LogIn className="mr-1.5" size={17} aria-hidden="true" /> Iniciar sesión
+              </Button>
+              <Button
+                size="sm"
+                className="btn-primary"
+                onClick={() => {
+                  closeMobileMenu();
+                  go?.("register");
+                }}
+              >
+                Crear mi cuenta
+              </Button>
+            </>}
+          </div>
         </div>
       </div>
+      {startupNotice && <div className="landing-startup-notice">{startupNotice}</div>}
 
       <main className="mx-auto max-w-7xl px-5 pb-16 pt-4 md:px-8">
         <section className="aluna-intro grid items-center gap-6 rounded-2xl border border-line bg-surface p-6 md:grid-cols-2 md:p-10">
@@ -562,14 +651,17 @@ function AuthFrame({
     <div className="auth-page">
       <div className="auth-shell">
         <div className="auth-visual-panel">
-          <Button
-            color="light"
-            size="sm"
-            className="nav-ghost w-fit -ml-3"
-            onClick={() => go("landing")}
-          >
-            <ArrowLeft size={16} className="mr-2" /> Volver
-          </Button>
+          <div className="auth-visual-toolbar">
+            <Button
+              color="light"
+              size="sm"
+              className="nav-ghost w-fit -ml-3"
+              onClick={() => go("landing")}
+            >
+              <ArrowLeft size={16} className="mr-2" /> Volver
+            </Button>
+            <AccessibilityToggle />
+          </div>
           <Logo />
           <div className="mt-8 max-w-sm font-title text-3xl font-bold leading-tight text-ink">
             {title}
@@ -1028,6 +1120,7 @@ function Workspace({
           <span className="topbar-page">{activePage}</span>
           {search}
           <div className="topbar-tools">
+              <AccessibilityToggle />
             <Button
               color="light"
               className="icon-button nav-ghost relative"
@@ -1201,16 +1294,22 @@ export default function App({ children }: { children?: ReactNode }) {
         />
         </div>
       );
-    if (publicView === "landing") return <Landing go={setPublicView} onSpecialistTest={() => {
-      requestInitialQuestionnaire((request) => request + 1);
-      setPublicView("login");
-      window.scrollTo(0, 0);
-    }} />;
+    if (publicView === "landing") return <Landing
+      go={setPublicView}
+      startupNotice={startupError
+        ? <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />
+        : undefined}
+      onSpecialistTest={() => {
+        requestInitialQuestionnaire((request) => request + 1);
+        setPublicView("login");
+        window.scrollTo(0, 0);
+      }}
+    />;
     return <Auth key={publicView} view={publicView} go={(view) => {
       if (view === "landing") requestInitialQuestionnaire(0);
       setPublicView(view);
     }} enter={setRole} />;
-  }, [publicView, role, uiState, profileVersion, children, visitingLanding, initialQuestionnaireRequest]);
+  }, [publicView, role, uiState, profileVersion, children, visitingLanding, initialQuestionnaireRequest, startupError, startupRetryable, retrySession]);
 
   if (reset)
     return (
@@ -1274,7 +1373,7 @@ export default function App({ children }: { children?: ReactNode }) {
     <InteractionShell>
       <StateSimulator value={simulatedState} onChange={setSimulatedState} />
       {!ready && <SessionCheckingStatus />}
-      {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
+      {startupError && publicView !== "landing" && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <UiStateBoundary state={uiState} label={publicLabel} onReset={() => setSimulatedState("ideal")}>
         {screen}
       </UiStateBoundary>
