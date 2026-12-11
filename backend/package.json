@@ -10,6 +10,8 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "admin": "node --env-file-if-exists=.env scripts/create-admin.js",
+    "seed:evaluation": "node --env-file-if-exists=.env scripts/seed-evaluation.js",
+    "seed:evaluation:credentials": "node --env-file-if-exists=.env scripts/seed-evaluation.js --credentials-only",
     "test": "node --test",
     "test:integration": "node --env-file=.env scripts/integration.js"
   },
@@ -21,6 +23,7 @@
     "cors": "^2.8.5",
     "cookie-parser": "^1.4.7",
     "express-rate-limit": "^7.5.0",
-    "nodemailer": "^7.0.0"
+    "nodemailer": "^7.0.0",
+    "jpeg-js": "^0.4.4"
   }
 }
