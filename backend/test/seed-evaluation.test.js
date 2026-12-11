@@ -2,8 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import jpeg from "jpeg-js";
 import {
-  avatar, buildData, personRows, validateDatabaseTarget, validateExistingUsers,
+  avatar, buildData, personRows, prefixForSeedTable, validateDatabaseTarget, validateExistingUsers,
 } from "../scripts/seed-evaluation.js";
+
+test("seed table verification maps activity rows to their reserved ID prefix", () => {
+  assert.equal(prefixForSeedTable("activity_completions"), "64000000-0000-4000-8000-");
+  assert.equal(prefixForSeedTable("appointments"), "62000000-0000-4000-8000-");
+});
 
 test("evaluation seed builds unique, complete Peruvian-style account identities", () => {
   const people = personRows();
@@ -83,7 +88,9 @@ test("shared database preflight accepts only known fixtures and complete generat
       email_verified_at: null,
       onboarding: "legacy",
     },
-  ], people, true), { generatedUsers: 0, knownDemoUsers: 1 });
+  ], people, true), {
+    generatedUsers: 0, knownDemoUsers: 1, confirmedExistingUsers: 0,
+  });
   assert.throws(
     () => validateExistingUsers([
       { id: "7b889010-51de-4e31-b864-35d121c87c48", email: "someone@example.com", role: "student" },
@@ -95,6 +102,43 @@ test("shared database preflight accepts only known fixtures and complete generat
       id: people[0].id, email: people[0].email, role: people[0].role,
     }], people, true),
     /carga parcial/u,
+  );
+  const knownFixtures = [
+    ["10000000-0000-4000-8000-000000000001", "Administrador ALUNA", "admin@aluna.test", "admin", "", "", ""],
+    ["10000000-0000-4000-8000-000000000002", "Profesional Demo 1", "profesional1@aluna.test", "professional", "", "Psicología educativa", ""],
+    ["10000000-0000-4000-8000-000000000003", "Profesional Demo 2", "profesional2@aluna.test", "professional", "", "Orientación psicológica", ""],
+    ["10000000-0000-4000-8000-000000000004", "Estudiante Demo 1", "estudiante1@aluna.test", "student", "Ingeniería Informática", "", ""],
+    ["10000000-0000-4000-8000-000000000005", "Estudiante Demo 2", "estudiante2@aluna.test", "student", "Ingeniería Informática", "", ""],
+  ].map(([id, name, email, role, career, specialty, license]) => ({
+    id, name, email, role, career, specialty, license, phone: "",
+    active: 1, deleted_at: null, email_verified_at: null, onboarding: "legacy",
+  }));
+  const confirmedExtraAccounts = [
+    { id: "7b889010-51de-4e31-b864-35d121c87c48", name: "Prueba administración", email: "admin.prueba@example.test", role: "admin", active: 1, deleted_at: null },
+    { id: "8c990121-62ef-5f42-c975-46e232d98d59", name: "Prueba estudiante", email: "estudiante.prueba@example.test", role: "student", active: 1, deleted_at: null },
+  ];
+  assert.throws(
+    () => validateExistingUsers([...knownFixtures, ...confirmedExtraAccounts], people, true),
+    /no es seguro exponerlas/u,
+  );
+  assert.deepEqual(validateExistingUsers(
+    [...knownFixtures, ...confirmedExtraAccounts],
+    people,
+    true,
+    true,
+  ), { generatedUsers: 0, knownDemoUsers: 5, confirmedExistingUsers: 2 });
+  assert.throws(
+    () => validateExistingUsers(
+      [...knownFixtures, ...confirmedExtraAccounts, {
+        id: "9d001232-73f0-6043-da86-570343ea6e60",
+        name: "Otra cuenta", email: "otra@example.test", role: "student",
+        active: 1, deleted_at: null,
+      }],
+      people,
+      true,
+      true,
+    ),
+    /siete cuentas de prueba/u,
   );
 });
 

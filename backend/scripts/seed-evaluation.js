@@ -601,6 +601,11 @@ const tableCounts = (data) => [
   ["notifications", data.notifications.length],
 ];
 
+const tableForSeedKind = (kind) => kind === "activities" ? "activity_completions" : kind;
+export const prefixForSeedTable = (table) => (
+  table === "activity_completions" ? prefixes.activities : prefixes[table]
+);
+
 async function verifySchema(db) {
   const required = [
     "users", "account_profiles", "questionnaire_assignments", "slots",
@@ -620,18 +625,38 @@ async function verifySchema(db) {
   }
 }
 
-export function validateExistingUsers(rows, people, allowDemoUsers = false) {
+export function validateExistingUsers(rows, people, allowDemoUsers = false, confirmExistingTestData = false) {
   const expectedById = new Map(people.map((person) => [person.id, person]));
   const generated = rows.filter((row) => row.id.startsWith(userIdPrefix));
+  const existing = rows.filter((row) => !row.id.startsWith(userIdPrefix));
   if (generated.length !== 0 && generated.length !== people.length) {
     throw new Error("La base contiene una carga parcial de cuentas sintéticas; no se insertó ni modificó ningún registro.");
   }
+  const existingRoleCounts = Object.fromEntries(
+    ["admin", "professional", "student"].map((role) => [
+      role,
+      existing.filter((user) => user.role === role).length,
+    ]),
+  );
+  const expectedExistingRoleCounts = { admin: 2, professional: 2, student: 3 };
+  if (confirmExistingTestData && Object.entries(expectedExistingRoleCounts)
+    .some(([role, count]) => existingRoleCounts[role] !== count)) {
+    throw new Error("La base ya no coincide con las siete cuentas de prueba confirmadas; no se modificó ningún registro.");
+  }
   let knownDemoUsers = 0;
+  let confirmedExistingUsers = 0;
   for (const user of rows) {
     const expected = user.id.startsWith(userIdPrefix)
       ? expectedById.get(user.id)
       : allowDemoUsers ? demoUsers.get(user.id) : null;
-    const isDemoFixture = !user.id.startsWith(userIdPrefix);
+    const isGeneratedUser = user.id.startsWith(userIdPrefix);
+    const isDemoFixture = !isGeneratedUser && demoUsers.has(user.id);
+    const isUserConfirmedAsTestData = !expected && !isGeneratedUser && confirmExistingTestData &&
+      user.active === 1 && user.deleted_at === null;
+    if (isUserConfirmedAsTestData) {
+      confirmedExistingUsers += 1;
+      continue;
+    }
     if (!expected || expected.email !== user.email || expected.role !== user.role ||
         (expected.name && expected.name !== user.name) ||
         (expected.career !== undefined && expected.career !== user.career) ||
@@ -642,7 +667,13 @@ export function validateExistingUsers(rows, people, allowDemoUsers = false) {
           user.email_verified_at !== null || user.onboarding !== "legacy"))) {
       throw new Error("La base compartida contiene cuentas preexistentes fuera de las identidades sintéticas conocidas; no es seguro exponerlas a las cuentas de evaluación.");
     }
-    if (!user.id.startsWith(userIdPrefix)) knownDemoUsers += 1;
+    if (isDemoFixture) knownDemoUsers += 1;
+    else if (!isGeneratedUser) {
+      throw new Error("La base compartida contiene cuentas no reconocidas; confirma expresamente los datos ficticios antes de continuar.");
+    }
+  }
+  if (confirmExistingTestData && (knownDemoUsers !== 5 || confirmedExistingUsers !== 2)) {
+    throw new Error("La base no contiene las cinco cuentas demo y dos cuentas ficticias confirmadas; no se modificó ningún registro.");
   }
   const emailOwners = new Map(rows.map((user) => [user.email.toLowerCase(), user.id]));
   for (const person of people) {
@@ -651,17 +682,23 @@ export function validateExistingUsers(rows, people, allowDemoUsers = false) {
       throw new Error("Un correo sintético ya pertenece a otra cuenta; no se modificó ningún registro.");
     }
   }
-  return { generatedUsers: generated.length, knownDemoUsers };
+  return {
+    generatedUsers: generated.length,
+    knownDemoUsers,
+    confirmedExistingUsers,
+  };
 }
 
-async function ensureNoIdentityCollisions(db, people, allowDemoUsers = false) {
+async function ensureNoIdentityCollisions(db, people, allowDemoUsers = false, confirmExistingTestData = false) {
   const [existingUsers] = await db.execute(
     "SELECT id,name,email,role,active,deleted_at,phone,career,specialty,license,email_verified_at,onboarding FROM users",
   );
-  const { generatedUsers, knownDemoUsers } = validateExistingUsers(existingUsers, people, allowDemoUsers);
+  const { generatedUsers, knownDemoUsers, confirmedExistingUsers } =
+    validateExistingUsers(existingUsers, people, allowDemoUsers, confirmExistingTestData);
   const generatedUsersExist = generatedUsers === people.length;
   if (!generatedUsersExist) {
-    for (const [table, prefix] of Object.entries(prefixes)) {
+    for (const [kind, prefix] of Object.entries(prefixes)) {
+      const table = tableForSeedKind(kind);
       const [existing] = await db.execute(
         `SELECT id FROM \`${table}\` WHERE id LIKE ? LIMIT 1`,
         [`${prefix}%`],
@@ -671,7 +708,7 @@ async function ensureNoIdentityCollisions(db, people, allowDemoUsers = false) {
       }
     }
   }
-  return { generatedUsers, knownDemoUsers };
+  return { generatedUsers, knownDemoUsers, confirmedExistingUsers };
 }
 
 async function assertSafeRemoval(db) {
@@ -686,8 +723,9 @@ async function assertSafeRemoval(db) {
   }
 }
 
-async function inspectSharedData(db, people) {
-  const { generatedUsers, knownDemoUsers } = await ensureNoIdentityCollisions(db, people, true);
+async function inspectSharedData(db, people, confirmExistingTestData) {
+  const { generatedUsers, knownDemoUsers, confirmedExistingUsers } =
+    await ensureNoIdentityCollisions(db, people, true, confirmExistingTestData);
   const fixtureIds = [...demoUsers.keys()];
   const [fixtureProfiles] = await db.execute(
     `SELECT COUNT(*) AS nonempty FROM account_profiles
@@ -702,6 +740,7 @@ async function inspectSharedData(db, people) {
   const tables = [
     ["account_profiles", "SELECT COUNT(*) AS count FROM account_profiles p JOIN users u ON u.id=p.user_id WHERE u.id NOT LIKE ?"],
     ["appointments", "SELECT COUNT(*) AS count FROM appointments a JOIN users u ON u.id=a.student_id WHERE u.id NOT LIKE ?"],
+    ["appointment notes", "SELECT COUNT(*) AS count FROM session_notes n JOIN appointments a ON a.id=n.appointment_id JOIN users u ON u.id=a.student_id WHERE u.id NOT LIKE ?"],
     ["moods", "SELECT COUNT(*) AS count FROM moods m JOIN users u ON u.id=m.user_id WHERE u.id NOT LIKE ?"],
     ["questionnaires", "SELECT COUNT(*) AS count FROM questionnaires q JOIN users u ON u.id=q.user_id WHERE u.id NOT LIKE ?"],
     ["team-shared questionnaires", "SELECT COUNT(*) AS count FROM questionnaire_consents c JOIN questionnaires q ON q.id=c.submission_id JOIN users u ON u.id=q.user_id WHERE c.scope='team' AND c.revoked_at IS NULL AND u.id NOT LIKE ?"],
@@ -709,13 +748,29 @@ async function inspectSharedData(db, people) {
     ["comments", "SELECT COUNT(*) AS count FROM comments c JOIN users u ON u.id=c.user_id WHERE u.id NOT LIKE ?"],
   ];
   console.log(`Cuentas de demostración reconocidas: ${knownDemoUsers}`);
+  console.log(`Cuentas existentes confirmadas como ficticias: ${confirmedExistingUsers}`);
   console.log(`Cuentas sintéticas ya cargadas: ${generatedUsers}`);
   console.log("Registros vinculados a cuentas preexistentes (sin nombres, correos ni contenido):");
+  const foundCounts = {};
   for (const [label, sql] of tables) {
     const [rows] = await db.execute(sql, [`${userIdPrefix}%`]);
-    console.log(`- ${label}: ${rows[0].count}`);
+    foundCounts[label] = Number(rows[0].count);
+    console.log(`- ${label}: ${foundCounts[label]}`);
   }
-  console.log("La revisión solo considera conocidas las cinco cuentas de demostración incluidas en el esquema; cualquier otra cuenta hace abortar la carga.");
+  const expectedCounts = {
+    moods: 1,
+    questionnaires: 1,
+    "team-shared questionnaires": 1,
+    appointments: 0,
+    "appointment notes": 0,
+    posts: 0,
+    comments: 0,
+  };
+  for (const [label, count] of Object.entries(expectedCounts)) {
+    if (foundCounts[label] !== count) {
+      throw new Error(`Los datos preexistentes de ${label} ya no coinciden con la revisión confirmada; no se modificó ningún registro.`);
+    }
+  }
 }
 
 async function verifySeed(db, people, passwords) {
@@ -737,7 +792,7 @@ async function verifySeed(db, people, passwords) {
   );
   const totals = {};
   for (const [kind, prefix] of Object.entries(prefixes)) {
-    const table = kind === "activities" ? "activity_completions" : kind;
+    const table = tableForSeedKind(kind);
     const [rows] = await db.execute(
       `SELECT COUNT(*) AS total FROM \`${table}\` WHERE id LIKE ?`,
       [`${prefix}%`],
@@ -801,7 +856,7 @@ async function verifySeed(db, people, passwords) {
   }
   const expected = {
     users: 1000, account_profiles: 1000, slots: 500, appointments: 500,
-    moods: 1500, activities: 30, questionnaire_versions: 20,
+    moods: 1500, activity_completions: 30, questionnaire_versions: 20,
     questionnaires: 500, questionnaire_assignments: 950,
     questionnaire_consents: 500, questionnaire_reviews: 250,
     content: 100, posts: 200, comments: 500, notifications: 1000,
@@ -963,6 +1018,7 @@ function parseArgs(args) {
     remove: args.includes("--remove"),
     backupConfirmed: args.includes("--backup-confirmed"),
     acknowledgeSharedData: args.includes("--acknowledge-shared-data"),
+    confirmExistingTestData: args.includes("--confirm-existing-test-data"),
     confirmation,
   };
 }
@@ -998,6 +1054,9 @@ async function main() {
   if (args.checkSharedData && database !== "aluna") {
     throw new Error("--check-shared-data solo se permite para la base compartida aluna.");
   }
+  if (database === "aluna" && !args.confirmExistingTestData) {
+    throw new Error("Para aluna debes confirmar expresamente que los siete usuarios existentes y sus datos asociados son sintéticos.");
+  }
   validateDatabaseTarget(database, args, process.env.EVALUATION_DATABASE_NAME, readOnly);
   if (process.env.DB_SSL !== "true" || !process.env.DB_SSL_CA) {
     throw new Error("Sin conexión: este seed requiere DB_SSL=true y DB_SSL_CA configurado para Aiven.");
@@ -1011,21 +1070,27 @@ async function main() {
     const db = await pool.getConnection();
     try {
       await verifySchema(db);
-    if (args.checkSharedData) {
-      await inspectSharedData(db, people);
-      return;
-    }
-    if (args.verify) {
-      await ensureNoIdentityCollisions(db, people, database === "aluna");
-      await verifySeed(db, people, passwords);
-      return;
-    }
-    await ensureNoIdentityCollisions(db, people, database === "aluna");
+      if (args.checkSharedData) {
+        await inspectSharedData(db, people, args.confirmExistingTestData);
+        return;
+      }
+      if (args.verify) {
+        await ensureNoIdentityCollisions(
+          db, people, database === "aluna", args.confirmExistingTestData,
+        );
+        await verifySeed(db, people, passwords);
+        return;
+      }
       const prepared = args.remove ? null : await prepareSeed(people, passwords);
       await db.beginTransaction();
       try {
+        if (database === "aluna") {
+          await inspectSharedData(db, people, args.confirmExistingTestData);
+        } else {
+          await ensureNoIdentityCollisions(db, people);
+        }
         if (args.remove) {
-        await assertSafeRemoval(db);
+          await assertSafeRemoval(db);
           for (const [table, count] of await removeOwnData(db)) {
             console.log(`${table}: ${count} datos sintéticos retirados.`);
           }
@@ -1035,7 +1100,7 @@ async function main() {
             const column = table === "users" ? "id" : table === "account_profiles" ? "user_id" : "id";
             const prefix = table === "users" || table === "account_profiles"
               ? userIdPrefix
-              : prefixes[table];
+              : prefixForSeedTable(table);
             const [rows] = await db.execute(
               `SELECT COUNT(*) AS count FROM \`${table}\` WHERE \`${column}\` LIKE ?`,
               [`${prefix}%`],
