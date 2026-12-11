@@ -373,57 +373,36 @@ textarea {
 .ui-state-error { border-inline-start: 4px solid var(--color-danger); }
 .ui-state-partial { width: 100%; }
 
-.aluna-startup-screen {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100svh;
-  place-items: center;
-  padding: clamp(1rem, 5vw, 2rem);
-  background: var(--color-page);
-}
-
-.aluna-startup-card {
-  display: grid;
-  justify-items: center;
-  gap: 1.25rem;
-  width: min(100%, 32rem);
-  padding: clamp(1.5rem, 6vw, 3rem);
-  border: 1px solid var(--color-line);
-  border-radius: 1.5rem;
-  background: var(--color-surface);
-  color: var(--color-ink);
-  text-align: center;
-  box-shadow: 0 1.5rem 4rem rgb(40 43 90 / 8%);
-}
-
-.aluna-startup-spinner {
-  width: 2rem;
-  height: 2rem;
-  border: 3px solid var(--color-lavender);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: aluna-startup-spin .9s linear infinite;
-}
-
-.aluna-startup-card .aluna-loading {
-  justify-items: center;
-  color: var(--color-ink);
+.aluna-session-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .5rem 1rem;
+  background: var(--color-lavender);
+  color: var(--color-primary-deep);
+  font-size: .875rem;
   font-weight: 700;
 }
 
-.aluna-startup-message {
-  max-width: 28rem;
-  margin: 0;
-  color: var(--color-muted);
-  line-height: 1.6;
+.aluna-session-spinner {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: aluna-session-spin .8s linear infinite;
 }
 
-@keyframes aluna-startup-spin {
+@keyframes aluna-session-spin {
   to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aluna-startup-spinner { animation: none; }
+  .aluna-session-spinner { animation: none; }
 }
 
 .aluna-loading-detail {

@@ -8,7 +8,7 @@ import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { SpecialistTest } from "./SpecialistTest";
 import { useLoad } from "../application/hooks";
-import { Feedback, LoadingStatus } from "./ui";
+import { Feedback } from "./ui";
 import type { SearchRequest } from "../application/search";
 import {
   emitFeedback,
@@ -182,19 +182,12 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function StartupScreen() {
+function SessionCheckingStatus() {
   return (
-    <main className="aluna-startup-screen" aria-busy="true">
-      <section className="aluna-startup-card" aria-labelledby="aluna-startup-title">
-        <Logo />
-        <span className="aluna-startup-spinner" aria-hidden="true" />
-        <h1 id="aluna-startup-title" className="sr-only">Cargando ALUNA</h1>
-        <LoadingStatus label="Conectando de forma segura con ALUNA…" />
-        <p className="aluna-startup-message">
-          Estamos preparando tu espacio de bienestar. La primera conexión puede tardar un poco.
-        </p>
-      </section>
-    </main>
+    <p className="aluna-session-check" role="status" aria-live="polite">
+      <span className="aluna-session-spinner" aria-hidden="true" />
+      Comprobando si tienes una sesión activa…
+    </p>
   );
 }
 
@@ -1131,12 +1124,10 @@ export default function App({ children }: { children?: ReactNode }) {
   const [startupError, setStartupError] = useState("");
   const [startupRetryable, setStartupRetryable] = useState(false);
   const [sessionAttempt, setSessionAttempt] = useState(0);
-  const loadingStatus = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
     setStartupError("");
     setStartupRetryable(false);
-    loadingStatus.current?.removeAttribute("data-i18n-pending");
     const url = new URL(window.location.href);
     setReset(url.searchParams.get("reset"));
     const fragment = new URLSearchParams(url.hash.slice(1));
@@ -1221,11 +1212,10 @@ export default function App({ children }: { children?: ReactNode }) {
     }} enter={setRole} />;
   }, [publicView, role, uiState, profileVersion, children, visitingLanding, initialQuestionnaireRequest]);
 
-  if (!ready)
-    return <div ref={loadingStatus} data-i18n-pending=""><StartupScreen /></div>;
   if (reset)
     return (
       <InteractionShell>
+        {!ready && <SessionCheckingStatus />}
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         <ResetPassword
           token={reset}
@@ -1239,6 +1229,7 @@ export default function App({ children }: { children?: ReactNode }) {
     );
   if (activation) return (
     <InteractionShell>
+      {!ready && <SessionCheckingStatus />}
       {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <AuthFrame go={() => { setActivation(null); setPublicView("login"); }}
         register title="Activa tu cuenta">
@@ -1253,6 +1244,7 @@ export default function App({ children }: { children?: ReactNode }) {
     return (
       <InteractionShell>
         <StateSimulator value={simulatedState} onChange={setSimulatedState} />
+        {!ready && <SessionCheckingStatus />}
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         {sessionError && <p role="alert">{sessionError}</p>}
         {screen}
@@ -1281,6 +1273,7 @@ export default function App({ children }: { children?: ReactNode }) {
   return (
     <InteractionShell>
       <StateSimulator value={simulatedState} onChange={setSimulatedState} />
+      {!ready && <SessionCheckingStatus />}
       {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <UiStateBoundary state={uiState} label={publicLabel} onReset={() => setSimulatedState("ideal")}>
         {screen}
