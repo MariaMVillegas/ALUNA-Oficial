@@ -8,6 +8,8 @@
 
 El proyecto usa arquitectura en capas con Express, Astro 6 y Tailwind CSS 4. Consulta la [guía de pruebas](docs/onboarding.md#pruebas).
 
+La instalación como PWA, el almacenamiento limitado a recursos públicos y las restricciones de privacidad offline se describen en la [guía PWA](docs/PWA.md).
+
 ## Despliegue en Render
 
 El Blueprint está en [render.yaml](render.yaml). Antes de desplegar, configura la base MySQL externa y las variables SMTP siguiendo la [guía de Render](docs/DEPLOY_RENDER.md).

@@ -19,6 +19,7 @@ export function Panel({
 }
 export function Feedback({
   state,
+  skeleton = "list",
 }: {
   state: {
     error?: string;
@@ -29,6 +30,7 @@ export function Feedback({
     retryable?: boolean;
     reload?: (options?: { feedback?: boolean }) => unknown;
   };
+  skeleton?: SkeletonVariant;
 }) {
   const [slow, setSlow] = useState(false);
   const waiting = !!state.loading || !!state.busy;
@@ -46,9 +48,9 @@ export function Feedback({
   return (
     <>
       {(state.loading || state.busy) && (
-        <div className="aluna-loading" role="status" aria-live="polite">
+        <div className="aluna-loading" role="status" aria-live="polite" aria-busy={waiting}>
           <span>{state.loading ? "Cargando…" : "Procesando…"}</span>
-          {state.loading && <div className="aluna-skeleton" aria-hidden="true" />}
+          {state.loading && !hasData && <SkeletonScreen variant={skeleton} />}
           {waiting && slow && (
             <span className="aluna-loading-detail">
               El servidor gratuito de Render puede tardar 50 segundos o más en iniciarse. La solicitud sigue en curso.
@@ -94,8 +96,64 @@ export function Field({
 }
 export function Empty({ items, message = "Todavía no hay registros." }: { items: unknown[] | null; message?: string }) {
   return items?.length === 0 ? (
-    <p className="aluna-empty" role="status" aria-live="polite">{message}</p>
+    <p className="aluna-empty" role="status" aria-live="polite" data-ui-state="empty">{message}</p>
   ) : null;
+}
+
+export type SkeletonVariant = "list" | "cards" | "form" | "dashboard";
+
+export function SkeletonScreen({ variant = "list" }: { variant?: SkeletonVariant }) {
+  if (variant === "cards") {
+    return (
+      <div className="aluna-skeleton-screen skeleton-library" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div className="skeleton-card compact" key={item}>
+            <div className="skeleton-cover" />
+            <div className="skeleton-line medium" />
+            <div className="skeleton-line short" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (variant === "form") {
+    return (
+      <div className="aluna-skeleton-screen skeleton-form" aria-hidden="true">
+        <div className="skeleton-line skeleton-title" />
+        {[0, 1, 2].map((item) => <div className="skeleton-field" key={item} />)}
+        <div className="skeleton-line skeleton-action" />
+      </div>
+    );
+  }
+  if (variant === "dashboard") {
+    return (
+      <div className="aluna-skeleton-screen skeleton-grid" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div className="skeleton-card compact" key={item}>
+            <div className="skeleton-circle" />
+            <div>
+              <div className="skeleton-line medium" />
+              <div className="skeleton-line short" />
+            </div>
+          </div>
+        ))}
+        <div className="skeleton-chart" />
+      </div>
+    );
+  }
+  return (
+    <div className="aluna-skeleton-screen skeleton-list" aria-hidden="true">
+      {[0, 1, 2, 3].map((item) => (
+        <div className="skeleton-list-row" key={item}>
+          <div className="skeleton-circle small" />
+          <div className="w-full">
+            <div className={`skeleton-line ${item % 2 ? "medium" : "short"}`} />
+            <div className="skeleton-line short" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function Pagination({

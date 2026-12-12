@@ -1,0 +1,66 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Sin conexión | ALUNA">
+  <main class="offline-page" id="main-content">
+    <section class="offline-card" aria-labelledby="offline-title">
+      <img src="/icons/aluna-192.png" width="64" height="64" alt="" />
+      <p class="offline-eyebrow">ALUNA · MODO SIN CONEXIÓN</p>
+      <h1 id="offline-title">No hay conexión a internet</h1>
+      <p>
+        Puedes volver a esta página cuando la conexión se recupere. Por privacidad,
+        las respuestas, citas y demás acciones de tu cuenta no se guardan ni se
+        sincronizan mientras estás sin conexión.
+      </p>
+      <button id="offline-retry" type="button">Intentar de nuevo</button>
+      <p id="offline-connectivity" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .offline-page {
+    display: grid;
+    min-height: 100svh;
+    place-items: center;
+    padding: var(--aluna-space-2);
+    background: var(--color-page);
+    color: var(--color-ink);
+  }
+  .offline-card {
+    display: grid;
+    justify-items: start;
+    gap: var(--aluna-space-2);
+    width: min(100%, 44rem);
+    padding: clamp(var(--aluna-space-2), 5vw, var(--aluna-space-5));
+    border: 1px solid var(--color-line);
+    border-radius: var(--aluna-radius);
+    background: var(--color-surface);
+    box-shadow: var(--aluna-shadow);
+  }
+  .offline-card img { border-radius: 1rem; }
+  .offline-eyebrow { margin: 0; color: var(--color-primary-deep); font-size: .875rem; font-weight: 900; letter-spacing: .08em; }
+  .offline-card h1 { margin: 0; font: 700 clamp(1.75rem, 5vw, 2.75rem)/1.15 var(--font-title); }
+  .offline-card > p:not(.offline-eyebrow) { max-width: 65ch; margin: 0; color: var(--color-muted); line-height: 1.65; }
+  .offline-card button {
+    min-height: 44px;
+    border: 0;
+    border-radius: .75rem;
+    background: #5d47dc;
+    color: white;
+    padding: .65rem 1rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .offline-card :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+</style>
+
+<script>
+  const retry = document.querySelector<HTMLButtonElement>("#offline-retry");
+  const connectivity = document.querySelector<HTMLElement>("#offline-connectivity");
+  retry?.addEventListener("click", () => window.location.reload());
+  window.addEventListener("online", () => {
+    if (connectivity) connectivity.textContent = "Conexión recuperada. Puedes volver a ALUNA.";
+  });
+</script>

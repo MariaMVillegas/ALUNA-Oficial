@@ -16,7 +16,7 @@
   --color-page: #f4f7ff;
   --color-surface: #ffffff;
   --color-ink: #172554;
-  --color-muted: #64748b;
+  --color-muted: #52627c;
   --color-line: #e7ebf5;
   --color-primary: #7057f5;
   --color-primary-hover: #5040c5;
@@ -477,14 +477,14 @@ textarea {
 
 .skeleton-grid {
   display: grid;
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: var(--aluna-space-2);
+  margin-bottom: var(--aluna-space-2);
 }
 
 .skeleton-card {
   min-height: 280px;
   border: 1px solid var(--color-line);
-  border-radius: 18px;
+  border-radius: 1rem;
   background: white;
   padding: 24px;
   box-shadow: 0 10px 32px rgb(37 60 155 / 5%);
@@ -494,7 +494,7 @@ textarea {
   display: flex;
   min-height: 116px;
   align-items: center;
-  gap: 16px;
+  gap: var(--aluna-space-2);
 }
 
 .skeleton-line,
@@ -534,15 +534,15 @@ textarea {
 
 .skeleton-form {
   display: grid;
-  gap: 18px;
-  margin-top: 28px;
+  gap: var(--aluna-space-2);
+  margin-top: var(--aluna-space-3);
 }
 
 .skeleton-field {
   position: relative;
   height: 44px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: .75rem;
   background: #e9edf6;
 }
 
@@ -557,22 +557,22 @@ textarea {
 }
 
 .skeleton-list {
-  margin-top: 22px;
+  margin-top: var(--aluna-space-3);
 }
 
 .skeleton-list-row {
   display: flex;
   min-height: 62px;
   align-items: center;
-  gap: 14px;
+  gap: var(--aluna-space-2);
   border-bottom: 1px solid var(--color-line);
 }
 
 .skeleton-library {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 24px;
+  gap: var(--aluna-space-2);
+  margin-top: var(--aluna-space-3);
 }
 
 .skeleton-cover {

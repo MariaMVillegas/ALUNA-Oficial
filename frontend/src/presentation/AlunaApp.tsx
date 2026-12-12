@@ -8,7 +8,7 @@ import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { SpecialistTest } from "./SpecialistTest";
 import { useLoad } from "../application/hooks";
-import { Feedback } from "./ui";
+import { Feedback, SkeletonScreen } from "./ui";
 import type { SearchRequest } from "../application/search";
 import {
   emitFeedback,
@@ -263,10 +263,12 @@ function UiStateBoundary({
       className={`ui-state-preview ui-state-${state}`}
       aria-label={`${label}: estado simulado`}
       aria-busy={state === "loading"}
+      data-ui-state={state}
     >
       <p role={state === "error" ? "alert" : "status"}>
         <strong>Simulación local de estado.</strong> {message[state]} No se han creado datos ni enviado solicitudes de prueba.
       </p>
+      {state === "loading" && <SkeletonScreen variant="dashboard" />}
       {state === "partial" && children}
       <button type="button" className="aluna-button-primary" onClick={onReset}>
         Volver al estado real

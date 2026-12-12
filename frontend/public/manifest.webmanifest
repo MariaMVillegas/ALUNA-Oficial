@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "ALUNA | Salud mental y acompañamiento",
+  "short_name": "ALUNA",
+  "description": "Plataforma de salud mental y acompañamiento.",
+  "lang": "es-PE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7ff",
+  "theme_color": "#7057f5",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/aluna-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/aluna-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/aluna-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

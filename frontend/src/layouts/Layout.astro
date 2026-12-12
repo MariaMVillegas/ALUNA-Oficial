@@ -12,6 +12,12 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#7057f5" />
     <meta name="description" content="ALUNA es una plataforma integral de salud mental y acompañamiento para todas las personas." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ALUNA" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/aluna-192.png" />
+    <link rel="apple-touch-icon" href="/icons/aluna-192.png" />
     <title>{title}</title>
   </head>
   <body class="min-h-screen antialiased">
@@ -27,8 +33,16 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
       popover="manual"
       hidden
     ></p>
+    <aside id="pwa-status" class="pwa-status" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <span data-pwa-message></span>
+      <button id="pwa-install" type="button" hidden>Instalar ALUNA</button>
+      <button id="pwa-update" type="button" hidden>Actualizar ALUNA</button>
+    </aside>
     <script>
       import "../scripts/multimodal-feedback";
+    </script>
+    <script>
+      import "../scripts/pwa-client";
     </script>
   </body>
 </html>

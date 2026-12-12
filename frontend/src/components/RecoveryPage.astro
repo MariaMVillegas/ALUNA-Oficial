@@ -1,0 +1,77 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+interface Props {
+  code: string;
+  heading: string;
+  description: string;
+  action: string;
+}
+
+const { code, heading, description, action } = Astro.props;
+---
+
+<Layout title={`${code} | ALUNA`}>
+  <main class="recovery-page" id="main-content">
+    <a class="recovery-brand" href="/" aria-label="ALUNA, ir al inicio">
+      <img src="/icons/aluna-192.png" width="40" height="40" alt="" />
+      <span>aluna</span>
+    </a>
+    <section class="recovery-card" aria-labelledby="recovery-title">
+      <p class="recovery-code">{code}</p>
+      <h1 id="recovery-title">{heading}</h1>
+      <p>{description}</p>
+      <a class="recovery-action" href="/">{action}</a>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .recovery-page {
+    display: grid;
+    min-height: 100svh;
+    grid-template-rows: auto 1fr;
+    gap: var(--aluna-space-4);
+    padding: var(--aluna-space-3);
+    background: var(--color-page);
+    color: var(--color-ink);
+  }
+  .recovery-brand {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: var(--aluna-space-1);
+    color: var(--color-ink);
+    font: 700 1.25rem var(--font-title);
+    text-decoration: none;
+  }
+  .recovery-brand img { border-radius: .75rem; }
+  .recovery-card {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--aluna-space-2);
+    width: min(100%, 42rem);
+    margin: auto;
+    padding: clamp(var(--aluna-space-2), 5vw, var(--aluna-space-5));
+    border: 1px solid var(--color-line);
+    border-radius: var(--aluna-radius);
+    background: var(--color-surface);
+    box-shadow: var(--aluna-shadow);
+  }
+  .recovery-code { margin: 0; color: var(--color-primary-deep); font-weight: 900; letter-spacing: .12em; }
+  .recovery-card h1 { margin: 0; font: 700 clamp(1.75rem, 5vw, 2.75rem)/1.15 var(--font-title); }
+  .recovery-card > p:not(.recovery-code) { max-width: 62ch; margin: 0; color: var(--color-muted); line-height: 1.65; }
+  .recovery-action {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    border-radius: .75rem;
+    background: #5d47dc;
+    color: #fff;
+    padding: .65rem 1rem;
+    font-weight: 800;
+    text-decoration: none;
+  }
+  :is(.recovery-brand, .recovery-action):focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+</style>
