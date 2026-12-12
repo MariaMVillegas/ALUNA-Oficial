@@ -3,7 +3,7 @@ import "./wall-composer.css";
 import { StoryPlayer, storyAudioUrl, storyCover } from "./StoryPlayer";
 import { Play, Heart, Lock, Check, LoaderCircle, XCircle, MessageCircle, Flag, BookOpen, Search } from "lucide-react";
 import { dataService, currentUser } from "../application/services";
-import { useAction, useLoad } from "../application/hooks";
+import { useAction, useLoad, useOfflineFavorites } from "../application/hooks";
 import { normalizeSearch } from "../application/search";
 import { dateLabel, statusLabel, type Role, type Row } from "../domain/models";
 import { Panel, Field, Feedback, Empty, Pagination, StatusBadge } from "./ui";
@@ -273,7 +273,12 @@ export function Content({
     [kind, page, search, category, favorites],
   );
   const action = useAction();
-  const rows = data.data?.items ?? [];
+  const favoriteSync = useOfflineFavorites(currentUser?.id, dataService.favorite, data.reload);
+  const rows = (data.data?.items ?? []).map((item) => ({
+    ...item,
+    favorite: favoriteSync.favorites[item.id] ?? item.favorite,
+  }));
+  const visibleRows = favorites ? rows.filter((item) => item.favorite) : rows;
   const categories = data.data?.categories ?? [];
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -285,16 +290,17 @@ export function Content({
   useEffect(() => {
     if (data.data && page > data.data.pages) setPage(data.data.page);
   }, [data.data, page]);
-  const toggleFavorite = (item: Row, source?: HTMLElement) => void action.run(async () => {
-    await dataService.favorite(item.id, !item.favorite);
-    await data.reload();
-  }, item.favorite ? "Favorito eliminado." : "Favorito guardado.", "success", source);
-  const selectedStory = data.data?.items.find(c => c.id === selected && c.kind === "story");
-  if (selectedStory) return <StoryPlayer key={selectedStory.id} story={selectedStory} close={()=>setSelected(null)} favorite={() => toggleFavorite(selectedStory)}/>;
+  const toggleFavorite = (item: Row) => void favoriteSync.toggle(item.id, !!item.favorite);
+  const selectedStory = visibleRows.find(c => c.id === selected && c.kind === "story");
+  if (selectedStory) return <>
+    <Feedback state={favoriteSync.state} />
+    <StoryPlayer key={selectedStory.id} story={selectedStory} close={()=>setSelected(null)} favoriteBusy={favoriteSync.state.busy} favorite={() => toggleFavorite(selectedStory)}/>
+  </>;
   return (
     <Panel title={kind === "story" ? "Cuentos para tu bienestar" : "Recursos"}>
       <Feedback state={data} />
       <Feedback state={action} />
+      <Feedback state={favoriteSync.state} />
       <div className="live-actions catalog-toolbar">
         <label className="catalog-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Buscar contenido</span>
         <input
@@ -402,10 +408,10 @@ export function Content({
         <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>Todos</button>
         {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(name); setPage(1); }}>{name}</button>)}
       </div>}
-      {data.data && <Empty items={rows} message="No se encontraron resultados." />}
-      {!!rows.length && <div className="rf21-grid">{rows.map((item) => <article key={item.id} className="rf21-card">
+      {data.data && <Empty items={visibleRows} message="No se encontraron resultados." />}
+      {!!visibleRows.length && <div className="rf21-grid">{visibleRows.map((item) => <article key={item.id} className="rf21-card">
         <img src={kind === "story" ? storyCover(item) : resourceCover(item.category)} alt="" loading="lazy" />
-        {!!item.published && <button type="button" className="rf21-heart" aria-label={item.favorite ? "Quitar favorito" : "Guardar favorito"} aria-pressed={!!item.favorite} disabled={action.busy} onClick={(event) => toggleFavorite(item, event.currentTarget)}><Heart size={19} aria-hidden="true" fill={item.favorite ? "currentColor" : "none"} /></button>}
+        {!!item.published && <button type="button" className="rf21-heart" aria-label={item.favorite ? "Quitar favorito" : "Guardar favorito"} aria-pressed={!!item.favorite} disabled={action.busy || favoriteSync.state.busy} onClick={() => toggleFavorite(item)}><Heart size={19} aria-hidden="true" fill={item.favorite ? "currentColor" : "none"} /></button>}
         <div className="catalog-card-content">
           <span className="aluna-category">{item.category}</span>
           {!item.published && <StatusBadge status="pending" label="Borrador" />}
@@ -414,7 +420,7 @@ export function Content({
           {kind === "story" ? <button type="button" className="rf21-open aluna-button-primary" onClick={() => setSelected(item.id)}>{storyAudioUrl(item.url) ? <Play size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}{storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}</button> : <details>
             <summary>Leer contenido</summary>
             <p className="live-content" translate="no">{item.body}</p>
-            {/^https?:\/\//i.test(String(item.url ?? "")) && <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>}
+            {item.url && /^https?:\/\//i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>}
           </details>}
           {(role === "admin" || item.created_by === currentUser?.id) && <button type="button" onClick={() => {
             setEdit(item);

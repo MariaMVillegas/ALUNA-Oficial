@@ -19,7 +19,7 @@ export function storyAudioUrl(url: unknown): string | undefined {
   try { const parsed = new URL(url); if (['https:', 'http:'].includes(parsed.protocol)) return parsed.href; } catch { /* invalid */ }
 }
 const clock = (s: number) => `${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
-export function StoryPlayer({ story, close, favorite }: {story: Row; close: () => void; favorite: () => void}) {
+export function StoryPlayer({ story, close, favorite, favoriteBusy = false }: {story: Row; close: () => void; favorite: () => void; favoriteBusy?: boolean}) {
   const src = storyAudioUrl(story.url);
   const audio = useRef<HTMLAudioElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
@@ -81,7 +81,7 @@ export function StoryPlayer({ story, close, favorite }: {story: Row; close: () =
         <div className="rf21-actions">
           <button aria-label={muted?'Activar audio':'Silenciar audio'} aria-pressed={muted} onClick={()=>setMuted(v=>!v)}>{muted?<VolumeX/>:<Volume2/>}</button>
           <button ref={playButton} className="rf21-play" disabled={failed} aria-label={playing?'Pausar cuento':'Reproducir cuento'} onClick={()=>void toggle()}>{playing?<Pause/>:<Play/>}</button>
-          <button aria-label={story.favorite?'Quitar favorito':'Guardar favorito'} aria-pressed={!!story.favorite} onClick={favorite}><Heart fill={story.favorite?'#f472b6':'none'}/></button>
+          <button disabled={favoriteBusy} aria-label={story.favorite?'Quitar favorito':'Guardar favorito'} aria-pressed={!!story.favorite} onClick={favorite}><Heart fill={story.favorite?'#f472b6':'none'}/></button>
         </div>
         <label className="rf21-volume">Volumen <input type="range" min={0} max={1} step={0.05} value={volume} onChange={e=>{setVolume(Number(e.target.value));setMuted(false);}}/></label>
         <label className="rf21-timer">

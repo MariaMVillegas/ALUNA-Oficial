@@ -1,5 +1,5 @@
 import { http, uploadStoryAudio } from "../infrastructure/http";
-import type { User, Role, Row, PublicPost, MyAccount, DirectoryProfessional, PageResult } from "../domain/models";
+import type { User, Role, Row, ContentItem, PublicPost, MyAccount, DirectoryProfessional, PageResult } from "../domain/models";
 export let currentUser: User | null = null;
 export type EmailChallenge = {
   pending: true;
@@ -155,7 +155,7 @@ export const dataService = {
       category: options.category ?? "",
       favorite: String(options.favorite ?? false),
     });
-    return http<PageResult<Row> & { categories: string[] }>("/content?" + query);
+    return http<PageResult<ContentItem> & { categories: string[] }>("/content?" + query);
   },
   add: (
     name:

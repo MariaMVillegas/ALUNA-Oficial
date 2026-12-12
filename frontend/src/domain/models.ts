@@ -32,6 +32,16 @@ export interface Row {
   id: string;
   [key: string]: any;
 }
+export interface ContentItem extends Row {
+  kind: "story" | "resource";
+  title: string;
+  category: string;
+  published: boolean | number;
+  body: string;
+  url?: string | null;
+  favorite: boolean;
+  created_by?: string;
+}
 export interface PageResult<T> {
   items: T[];
   page: number;

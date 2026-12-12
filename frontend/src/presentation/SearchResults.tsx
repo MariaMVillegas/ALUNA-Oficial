@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useAction, useLoad } from "../application/hooks";
-import { dataService } from "../application/services";
+import { useLoad, useOfflineFavorites } from "../application/hooks";
+import { currentUser, dataService } from "../application/services";
 import { StoryPlayer, storyAudioUrl } from "./StoryPlayer";
 import { Feedback, Pagination, Panel } from "./ui";
 
@@ -10,9 +10,12 @@ export function SearchResults({ query }: { query: string }) {
     () => dataService.contentPage({ page, pageSize: 24, q: query }),
     [page, query],
   );
-  const action = useAction();
+  const favoriteSync = useOfflineFavorites(currentUser?.id, dataService.favorite, data.reload);
   const [opened, setOpened] = useState<{ id: string; query: string } | null>(null);
-  const matches = data.data?.items ?? [];
+  const matches = (data.data?.items ?? []).map((item) => ({
+    ...item,
+    favorite: favoriteSync.favorites[item.id] ?? item.favorite,
+  }));
   const story = opened?.query === query
     ? matches.find((item) => item.id === opened.id && item.kind === "story")
     : undefined;
@@ -23,17 +26,16 @@ export function SearchResults({ query }: { query: string }) {
 
   if (story) {
     return (
-      <StoryPlayer
-        key={story.id}
-        story={story}
-        close={() => setOpened(null)}
-        favorite={async () => {
-          await action.run(async () => {
-            await dataService.favorite(story.id, !story.favorite);
-            await data.reload();
-          });
-        }}
-      />
+      <>
+        <Feedback state={favoriteSync.state} />
+        <StoryPlayer
+          key={story.id}
+          story={story}
+          close={() => setOpened(null)}
+          favoriteBusy={favoriteSync.state.busy}
+          favorite={() => { void favoriteSync.toggle(story.id, !!story.favorite); }}
+        />
+      </>
     );
   }
 
@@ -41,6 +43,7 @@ export function SearchResults({ query }: { query: string }) {
     <Panel title="Resultados de búsqueda">
       <p>Consulta: <span translate="no">{query}</span></p>
       <Feedback state={data} />
+      <Feedback state={favoriteSync.state} />
       {data.data !== null && (
         <>
           <p role="status">
@@ -60,7 +63,7 @@ export function SearchResults({ query }: { query: string }) {
                 <details>
                   <summary>Leer recurso</summary>
                   <p className="live-content" translate="no">{item.body}</p>
-                  {/^https?:\/\//i.test(item.url) && (
+                  {item.url && /^https?:\/\//i.test(item.url) && (
                     <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>
                   )}
                 </details>
