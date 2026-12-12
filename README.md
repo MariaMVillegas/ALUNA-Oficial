@@ -2,7 +2,7 @@
 
 ## Inicio local (Windows / XAMPP)
 
-1. Inicia MySQL o MariaDB. Para una instalación nueva, importa [aluna_completo.sql](database/aluna_completo.sql) antes de iniciar ALUNA. Para la base auditada que ya tiene las migraciones 04 a 07, usa [aluna_migracion_final.sql](database/aluna_migracion_final.sql) según la [guía de instalación](docs/INSTALACION_WINDOWS.md).
+1. Inicia MySQL o MariaDB. El repositorio incluye [aluna.sql](database/aluna.sql), un volcado con estructura y datos; úsalo únicamente en una base nueva y después de revisar su contenido. No lo importes sobre una base existente. Los archivos SQL de migración incremental mencionados en versiones anteriores no están incluidos en el repositorio.
 2. Instala Node.js 24 y configura `backend/.env`, incluida la [configuración SMTP](docs/onboarding.md#smtp). En `backend` ejecuta `npm install`, crea el primer administrador real con `npm run admin` en una instalación nueva y ejecuta `npm run dev`.
 3. En `frontend`, ejecuta `npm install` y `npm run dev`. Abre <http://localhost:4321>. La API responde en <http://localhost:3003/api/health>.
 

@@ -5,6 +5,17 @@ import { ensure } from "../domain/errors.js";
 import * as s from "../domain/schemas.js";
 import { z } from "zod";
 import { demoProfessionalsEnabled } from "../domain/onboarding.js";
+const listQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  q: z.string().trim().max(120).default(""),
+  status: z.enum(["", "confirmed", "cancelled", "completed"]).default(""),
+});
+const patientQuery = listQuery.omit({ status: true });
+const searchPattern = (q) => q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
+const pageResult = (items, page, pageSize, total) => ({
+  items, page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)),
+});
 export const appointments = {
   professionals: () => repo.execute("appointment_1", [demoProfessionalsEnabled()]),
   async professionalPhoto(id) {
@@ -34,7 +45,32 @@ export const appointments = {
       );
     });
   },
-  list: (u) => repo.execute("appointment_5", [u.id, u.id]),
+  async list(u, input = {}) {
+    const { page: requestedPage, pageSize, q, status } = listQuery.parse(input);
+    const pattern = searchPattern(q);
+    const params = [u.id, u.id, status, status, pattern, pattern, pattern, pattern];
+    const [count] = await repo.execute("appointment_5_count", params);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = await repo.execute("appointment_5_page", [
+      ...params, pageSize, (page - 1) * pageSize,
+    ]);
+    return pageResult(items, page, pageSize, total);
+  },
+  async patients(u, input = {}) {
+    const { page: requestedPage, pageSize, q } = patientQuery.parse(input);
+    const pattern = searchPattern(q);
+    const params = [u.id, pattern, pattern, pattern];
+    const [count] = await repo.execute("appointment_patients_count", params);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = await repo.execute("appointment_patients_page", [
+      ...params, pageSize, (page - 1) * pageSize,
+    ]);
+    return pageResult(items, page, pageSize, total);
+  },
   async book(u, input) {
     const d = z
       .object({ slot_id: s.uuid, motive: z.string().trim().min(1).max(500) })
@@ -104,9 +140,6 @@ export const appointments = {
       );
       await repo.audit(u.id, "appointment." + status, id, db);
     });
-  },
-  async patients(u) {
-    return repo.execute("appointment_11", [u.id]);
   },
   async notes(u, id, input) {
     s.uuid.parse(id);

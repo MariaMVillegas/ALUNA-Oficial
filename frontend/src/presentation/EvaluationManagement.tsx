@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { evaluationService as service, type Definition, type QueueItem, type Version } from "../application/evaluations";
 import { useLoad, useAction } from "../application/hooks";
-import { normalizeSearch } from "../application/search";
 import { activities, dateLabel } from "../domain/models";
 import { AnswerList, evaluationTitle, fromJSON, when } from "./Questionnaires";
-import { Empty, Feedback, Field, Panel, StatusBadge } from "./ui";
+import { Empty, Feedback, Field, Pagination, Panel, StatusBadge } from "./ui";
 
 const reviewStatus = { pending: "Pendiente de revisión", in_review: "En revisión", reviewed: "Revisada" };
 const versionStatus = { draft: "Borrador", validated: "Validado", published: "Publicado", inactive: "Inactivo" };
@@ -42,14 +41,25 @@ export function ReviewForm({ id, back }: { id: string; back: () => void }) {
 }
 
 export function ProfessionalEvaluations() {
-  const queue = useLoad(service.queue);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("");
+  const queue = useLoad(
+    () => service.queue({ page, pageSize: 25, q: search, status: filter }),
+    [page, search, filter],
+  );
   const catalog = useLoad(service.catalog);
   const action = useAction();
   const [id, setId] = useState("");
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("");
-  const rows = queue.data?.filter((row) => (!filter || row.review_state === filter)
-    && normalizeSearch(`${row.name} ${evaluationTitle(row)}`).includes(normalizeSearch(query)));
+  const rows = queue.data?.items ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
   const drafts = catalog.data?.filter((v) => v.state === "draft");
   if (id) return <ReviewForm key={id} id={id} back={() => { setId(""); void queue.reload(); }} />;
   return <>
@@ -57,14 +67,15 @@ export function ProfessionalEvaluations() {
       <p>Solo aparecen los envíos autorizados por personas usuarias con una asignación vigente.</p>
       <Feedback state={queue} />
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
-        <Field label="Estado"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Todos</option>
+        <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Todos</option>
           {Object.entries(reviewStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div>
-      {queue.data && <Empty items={rows ?? []} message="No hay evaluaciones autorizadas para este filtro." />}
-      {rows?.map((row: QueueItem) => <article className="live-row evaluation-history" key={row.consent_id}>
+      {queue.data && <Empty items={rows} message="No hay evaluaciones autorizadas para este filtro." />}
+      {rows.map((row: QueueItem) => <article className="live-row evaluation-history" key={row.consent_id}>
         <strong translate="no">{row.name}</strong><span>{evaluationTitle(row)}</span><small>{when(row)}</small>
         <StatusBadge status={row.review_state === "reviewed" ? "completed" : "pending"} label={reviewStatus[row.review_state]} />
         <button onClick={() => setId(row.consent_id)}>Consultar evaluación</button>
       </article>)}
+      {queue.data && <Pagination page={queue.data.page} pages={queue.data.pages} total={queue.data.total} onChange={setPage} />}
     </Panel>
     <Panel title="Validar cuestionarios">
       <Feedback state={catalog} /><Feedback state={action} />
@@ -108,8 +119,19 @@ export function AdminEvaluations() {
   const action = useAction();
   const [editor, edit] = useState<Version | "new">();
   const [student, setStudent] = useState("");
+  const [studentQuery, setStudentQuery] = useState("");
+  const [studentSearch, setStudentSearch] = useState("");
   const result = data.data;
-  const current = result?.assignments.find((row) => row.student_id === student)?.professional_id ?? "";
+  const students = useLoad(() => service.assignmentStudents(studentSearch, student), [studentSearch, student]);
+  const assignment = useLoad(
+    () => student ? service.currentAssignment(student) : Promise.resolve(null),
+    [student],
+  );
+  const current = assignment.data?.professional_id ?? "";
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setStudentSearch(studentQuery), 250);
+    return () => window.clearTimeout(timeout);
+  }, [studentQuery]);
   return <>
     <Panel title="Gestión de cuestionarios">
       <Feedback state={data} /><Feedback state={action} /><button onClick={() => edit("new")}>Nuevo cuestionario</button>
@@ -128,19 +150,21 @@ export function AdminEvaluations() {
     </Panel>
     {result && <Panel title="Asignación de profesionales">
       <p>La asignación habilita a la persona usuaria a autorizar envíos. El acceso a las respuestas depende de ese consentimiento.</p>
+      <Feedback state={students} /><Feedback state={assignment} />
       <form key={student + current} onSubmit={(e) => {
         e.preventDefault();
         const professional = String(new FormData(e.currentTarget).get("professional"));
-        void action.run(async () => { await service.assign(student, professional || null); await data.reload(); }, "Asignación guardada.");
+        void action.run(async () => { await service.assign(student, professional || null); await assignment.reload(); }, "Asignación guardada.");
       }}>
+        <Field label="Buscar usuario"><input type="search" value={studentQuery} onChange={(e) => setStudentQuery(e.target.value)} /></Field>
         <Field label="Usuario"><select required value={student} onChange={(e) => setStudent(e.target.value)}><option value="">Selecciona un usuario</option>
-          {result.people.filter((p) => p.role === "student").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {students.data?.map((p) => <option key={p.id} value={p.id}>{p.name}{p.career ? " · " + p.career : ""}</option>)}
         </select></Field>
-        <Empty items={result.people.filter((p) => p.role === "student")} message="No hay usuarios disponibles para asignar." />
+        <Empty items={students.data} message="No hay usuarios disponibles para asignar." />
         <Field label="Profesional"><select name="professional" defaultValue={current}><option value="">Sin asignación</option>
-          {result.people.filter((p) => p.role === "professional").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {result.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></Field>
-        <Empty items={result.people.filter((p) => p.role === "professional")} message="No hay profesionales disponibles para asignar." />
+        <Empty items={result.people} message="No hay profesionales disponibles para asignar." />
         <button disabled={!student || action.busy}>Guardar asignación</button>
       </form>
     </Panel>}

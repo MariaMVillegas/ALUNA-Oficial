@@ -982,8 +982,8 @@ function Workspace({
   const menuToggle = useRef<HTMLButtonElement>(null);
   const profile = useRef<HTMLDivElement>(null);
   const profileToggle = useRef<HTMLButtonElement>(null);
-  const notifications = useLoad(() => dataService.list("notifications"), [role, page]);
-  const unread = notifications.data?.filter((item) => !item.is_read).length ?? 0;
+  const notifications = useLoad(() => dataService.unreadNotifications(), [role, page]);
+  const unread = notifications.data?.count ?? 0;
   const nav = navByRole[role];
   const footerNav = role === "student" ? studentFooterNav : emptyNav;
   useEffect(() => {

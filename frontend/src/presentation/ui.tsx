@@ -98,6 +98,31 @@ export function Empty({ items, message = "Todavía no hay registros." }: { items
   ) : null;
 }
 
+export function Pagination({
+  page,
+  pages,
+  total,
+  onChange,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <nav className="live-actions" aria-label="Paginación">
+      <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        Anterior
+      </button>
+      <span role="status">Página {page} de {pages} · {total} registros</span>
+      <button type="button" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        Siguiente
+      </button>
+    </nav>
+  );
+}
+
 export function LoadingStatus({ label }: { label: string }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

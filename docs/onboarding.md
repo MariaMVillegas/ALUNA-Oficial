@@ -1,23 +1,8 @@
 # Registro, verificación y acceso profesional en ALUNA
 
-## Migración en Windows con XAMPP
+## Esquema de base de datos
 
-Con MySQL iniciado y desde la raíz del proyecto, crea un respaldo y abre el cliente usando una cuenta con permiso para alterar el esquema. Sustituye `root` si utilizas otra cuenta.
-
-```powershell
-& 'C:\xampp\mysql\bin\mysqldump.exe' -u root -p --single-transaction --result-file=aluna-antes-de-06.sql aluna
-& 'C:\xampp\mysql\bin\mysql.exe' -u root -p aluna
-```
-
-En el cliente MySQL ejecuta la migración 06 una sola vez. Ajusta la ruta si moviste el proyecto.
-
-```sql
-SOURCE C:/Users/ASUS/Downloads/ALUNA/ALUNA/database/06_email_onboarding.sql;
-SHOW COLUMNS FROM users LIKE 'email_verified_at';
-SHOW TABLES LIKE 'email_verifications';
-```
-
-La migración conserva los identificadores, contraseñas, roles, citas y registros. Los usuarios existentes deben verificar su correo con sus credenciales actuales. Los profesionales con cuenta previa también requieren aprobación administrativa. Para iniciar una instalación con el esquema completo, aplica igualmente las migraciones 04 y 05 pendientes en ese orden.
+El repositorio no incluye las migraciones incrementales mencionadas en versiones anteriores. No ejecutes `database/aluna.sql` sobre una base existente ni apliques scripts SQL no versionados. Para actualizar una instalación, compara su esquema con el código desplegado y prepara una migración revisada; guarda cualquier respaldo fuera del repositorio y restringe su acceso.
 
 ## SMTP
 
@@ -60,4 +45,4 @@ El acceso sin OTP exige el correo y rol exactos de una de las cinco cuentas here
 
 ## Pruebas
 
-`npm test` en `backend` ejecuta la suite unitaria. `npm run test:integration` requiere usar una base aislada cuyo nombre termine en `_test` con el esquema de `database/aluna_completo.sql`. La prueba ejecuta un servidor SMTP en loopback y usa datos de prueba en MySQL. En `frontend`, usa `npm run check` y `npm run build`.
+`npm test` en `backend` ejecuta la suite unitaria. `npm run test:integration` requiere una base de pruebas dedicada cuyo nombre termine en `_test`, con un esquema compatible con la aplicación; ejecuta escrituras sintéticas y no debe apuntarse a una base compartida o de producción. La prueba ejecuta un servidor SMTP en loopback. En `frontend`, usa `npm run check` y `npm run build`.

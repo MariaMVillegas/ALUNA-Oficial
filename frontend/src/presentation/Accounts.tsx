@@ -1,19 +1,34 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { accountService } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
 import type { Role, User } from "../domain/models";
-import { Panel, Field, Feedback, Empty, Confirm, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Confirm, Pagination, StatusBadge } from "./ui";
 export function Accounts({ role }: { role: Role }) {
   const professional = role === "professional";
-  const list = useLoad(() => accountService.list(role), [role]),
-    action = useAction();
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const list = useLoad(
+    () => accountService.list(role, { page, pageSize: 25, q: search, status: filter }),
+    [role, page, search, filter],
+  );
+  const action = useAction();
   const [editing, setEditing] = useState<User | null>(null),
     [show, setShow] = useState(false),
-    [query, setQuery] = useState(""),
-    [filter, setFilter] = useState("all"),
     [confirm, setConfirm] = useState<{ user: User; remove: boolean } | null>(
       null,
     );
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (list.data && page > list.data.pages) setPage(list.data.page);
+  }, [list.data, page]);
   async function save(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
@@ -61,12 +76,7 @@ export function Accounts({ role }: { role: Role }) {
       setEditing(null);
     }
   }
-  const rows =
-    list.data?.filter(
-      (u) =>
-        [u.name, u.email, u.specialty, u.license].join(" ").toLowerCase().includes(query.trim().toLowerCase()) &&
-        (filter === "all" || String(u.accessEnabled) === filter),
-    ) || [];
+  const rows = list.data?.items ?? [];
   return (
     <Panel title={professional ? "Gestión de profesionales" : "Gestión de cuentas"}>
       <Feedback state={list} />
@@ -90,7 +100,10 @@ export function Accounts({ role }: { role: Role }) {
         <select
           aria-label="Filtrar estado"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setPage(1);
+            setFilter(e.target.value);
+          }}
         >
           <option value="all">Todos</option>
           <option value="true">Activos</option>
@@ -215,6 +228,7 @@ export function Accounts({ role }: { role: Role }) {
         </table>
       </div>
       <Empty items={list.data ? rows : null} message="No hay cuentas que coincidan con esta búsqueda y filtro." />
+      {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
       <button onClick={() => list.reload({ feedback: true })}>Actualizar</button>
       {confirm && (
         <Confirm

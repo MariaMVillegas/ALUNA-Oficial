@@ -30,10 +30,10 @@ La autenticación utiliza la cookie HttpOnly `aluna_session` con ruta `/api`. En
 | Método | Ruta | Acceso / cuerpo |
 |---|---|---|
 | GET | /dashboard | Sesión: indicadores del rol |
-| GET | /users?role=student | Admin; roles student, professional, admin |
+| GET | /users?role=student&page=1&pageSize=25&q=&status=all | Admin; devuelve `{items,page,pageSize,total,pages}`; `status` acepta all, true o false. `pageSize` máximo 100. |
 | POST | /users | Admin: profesional con `{role:"professional",firstName,lastName,email,phone,specialty,license}`; otros roles con `{name,email,password,role,active:true}`. |
 | PATCH | /users/:id | Admin: edita contacto y credenciales. Para la primera habilitación profesional, envía `{active:true,approveProfessional:true}` tras comprobar la colegiatura. |
-| POST | /users/:id/resend-invite | Admin: reenvía la invitación de un profesional pendiente. Devuelve `{delivered}`. |
+| POST | /users/:id/resend-invite | Admin: reenvía la activación de un estudiante pendiente, la invitación de un profesional pendiente o la activación de otro administrador. Devuelve `{delivered}`. |
 | DELETE | /users/:id | Admin: eliminación definitiva. Devuelve 409 si la cuenta tiene registros sujetos a conservación |
 | GET | /audit | Admin: últimas 200 operaciones |
 
@@ -46,46 +46,34 @@ Una verificación pendiente devuelve `{pending:true,email,verificationToken,deli
 | GET / POST | /moods | Estudiante; crear `{mood:1..5,note}` |
 | GET / POST | /activities | Estudiante; crear `{activity}` usando una actividad del catálogo |
 | GET / POST | /questionnaires | Estudiante; crear `{answers:[0,1,2,3,0,1,2,3]}` |
-| GET | /notifications | Sesión: últimas 100 notificaciones propias |
+| GET | /notifications?page=1&pageSize=25&q=&status= | Sesión: notificaciones propias paginadas; `status` acepta `read` o `unread`, tamaño máximo 100 |
+| GET | /notifications/unread-count | Sesión: total de notificaciones no leídas |
 | PATCH | /notifications/:id | Sesión: marcar notificación propia como leída |
 
 Actividades: Respirar conscientemente, Caminar, Tomar agua, Pausa de descanso. Una finalización por actividad, usuario y día. Las ocho respuestas del cuestionario corresponden al orden definido en `frontend/src/domain/models.ts`.
 
 ### Evaluaciones de bienestar
 
-El módulo requiere [04_questionnaire_workflow.sql](../database/04_questionnaire_workflow.sql) y después [05_professional_forms.sql](../database/05_professional_forms.sql). Aplica cada migración faltante una sola vez con una cuenta que tenga permisos DDL. En la base activa de este proyecto ya se verificó la presencia de la 04. La 05 conserva los envíos y los consentimientos anteriores.
-
-En PowerShell, con XAMPP y MySQL iniciado, respalda la base y abre el cliente con tu cuenta de migración. Sustituye `root` si usas otra cuenta.
-
-```powershell
-& 'C:\xampp\mysql\bin\mysqldump.exe' -u root -p --single-transaction --result-file=aluna-antes-de-05.sql aluna
-& 'C:\xampp\mysql\bin\mysql.exe' -u root -p aluna
-```
-
-Dentro del cliente MySQL, ejecuta la migración faltante.
-
-```sql
-SOURCE C:/Users/ASUS/Downloads/ALUNA/ALUNA/database/05_professional_forms.sql;
-```
-
-Si el respaldo no se completó, detente antes de ejecutar `SOURCE`. Ejecuta la migración en una ventana de mantenimiento para que la API no atienda el esquema a medio actualizar. Después vuelve a iniciar la API y recarga el frontend.
+Los formularios requieren las tablas de cuestionarios y destinatarios descritas por el código. Las migraciones incrementales mencionadas en versiones anteriores no están incluidas. No importes el volcado completo sobre una base existente; compara el esquema activo y usa una migración revisada antes de desplegar cambios de estructura.
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
 | GET | /evaluations/student | Estudiante, catálogo disponible e historial propio |
 | POST / PATCH | /evaluations/drafts[/:id] | Estudiante, iniciar y guardar borrador propio usando revisión; finalizar con `finish: true` |
 | POST / DELETE | /evaluations/consents/:id | Estudiante, autorizar con el ID del envío o revocar con el ID de autorización |
-| GET / PUT | /evaluations/reviews[/:id] | Profesional, cola de asignaciones previas; detalle por ID de consentimiento con alcance vigente de equipo, creador o asignación |
-| GET | /evaluations/general | Profesional activo, bandeja común de respuestas generales con consentimiento de equipo |
+| GET / PUT | /evaluations/reviews[/:id] | Profesional; la cola acepta `page`, `pageSize`, `q`, `status`; detalle por ID de consentimiento con alcance vigente de equipo, creador o asignación |
+| GET | /evaluations/general | Profesional activo, bandeja común paginada; acepta `page`, `pageSize`, `q`, `status` |
 | GET / POST | /evaluations/forms | Profesional, listar formularios propios o crear un borrador o publicación |
 | GET / PUT | /evaluations/forms/:id | Profesional creador, consultar el formulario o editar su borrador |
 | PATCH | /evaluations/forms/:id/archive | Profesional creador, cerrar el formulario conservando las respuestas |
-| GET | /evaluations/forms/:id/recipients | Profesional creador, destinatarios y estado. Solo devuelve un ID de acceso si el estudiante autorizó |
-| GET | /evaluations/form-students | Profesional, lista de estudiantes activos para asignación |
+| GET | /evaluations/forms/:id/recipients | Profesional creador, destinatarios paginados; acepta `page`, `pageSize`, `q`, `status`. Solo devuelve un ID de acceso si el estudiante autorizó |
+| GET | /evaluations/form-students?q=&selectedId= | Profesional, búsqueda de estudiantes activos, máximo 25 resultados |
 | GET / POST | /evaluations/catalog | Profesional consulta versiones; administrador crea borradores de nuevas versiones |
 | POST | /evaluations/catalog/:id/validate | Profesional, valida una versión borrador |
 | PATCH | /evaluations/catalog/:id | Administrador, publica una versión validada o la desactiva |
-| GET | /evaluations/admin | Administrador, catálogo, asignaciones y totales desde cinco participantes |
+| GET | /evaluations/admin | Administrador: catálogo, profesionales activos y totales desde cinco participantes |
+| GET | /evaluations/assignment-students?q=&selectedId= | Administrador, búsqueda de estudiantes activos para asignación, máximo 25 resultados |
+| GET | /evaluations/assignments/:studentId | Administrador: asignación vigente del estudiante |
 | PUT | /evaluations/assignments | Administrador, gestión de una asignación vigente por estudiante |
 
 Los permisos previos mantienen su alcance. Al finalizar un cuestionario general desde la ruta de borradores, el servidor concede acceso al equipo profesional activo y registra el acceso en la auditoría. Un formulario profesional conserva un único propietario para leer respuestas, incluso cuando se publica para todos. La asignación masiva registra a cada usuario vigente al publicar. La revocación desde el historial bloquea futuras consultas. La auditoría clínica se excluye de la vista administrativa general.
@@ -97,10 +85,10 @@ Los permisos previos mantienen su alcance. Al finalizar un cuestionario general 
 | GET | /professionals | Sesión: profesionales activos |
 | GET | /slots | Sesión: horarios futuros disponibles |
 | POST | /slots | Profesional: `{starts_at,ends_at,modality,location}` |
-| GET | /appointments | Estudiante/profesional: citas propias |
+| GET | /appointments?page=1&pageSize=25&q=&status= | Estudiante/profesional: citas propias paginadas; tamaño máximo 100; estado opcional `confirmed`, `cancelled` o `completed` |
 | POST | /appointments | Estudiante: `{slot_id,motive}` |
 | PATCH | /appointments/:id | Participante: `{status:"cancelled"}`; profesional asignado puede completar con `completed` |
-| GET | /patients | Profesional: estudiantes con citas vinculadas no canceladas |
+| GET | /patients?page=1&pageSize=25&q= | Profesional: estudiantes con citas vinculadas no canceladas, paginados; tamaño máximo 100 |
 | GET / PUT | /appointments/:id/notes | Profesional asignado; guardar `{notes,next_steps}` |
 
 Los identificadores son UUID. `starts_at` y `ends_at` se envían en ISO 8601 con zona UTC, por ejemplo `2027-01-20T15:00:00.000Z`. `modality` acepta `Videollamada` o `Presencial`.
@@ -109,14 +97,14 @@ Los identificadores son UUID. `starts_at` y `ends_at` se envían en ISO 8601 con
 
 | Método | Ruta | Acceso / cuerpo |
 |---|---|---|
-| GET | /posts | Sesión: publicaciones aprobadas y propias |
+| GET | /posts?page=1&pageSize=25&q=&status=&category= | Sesión: publicaciones aprobadas y propias paginadas; tamaño máximo 100 |
 | POST | /posts | Sesión: `{body,category}`; queda pendiente |
 | PUT / DELETE | /posts/:id/like | Sesión: agregar/quitar apoyo |
-| GET / POST | /posts/:id/comments | Sesión; crear `{body}`; queda pendiente |
+| GET / POST | /posts/:id/comments?page=1&pageSize=25 | Sesión; comentarios paginados; crear `{body}` queda pendiente |
 | POST | /posts/:id/reports | Sesión: `{reason}` |
 | GET | /moderation | Admin: publicaciones, comentarios y reportes pendientes |
 | POST | /moderation | Admin: `{kind,id,status}`; kind post/comment/report, status published/hidden |
-| GET | /content | Sesión: contenido publicado y borradores propios |
+| GET | /content | Sesión: contenido publicado y borradores propios. Con `page`, `pageSize`, `q`, `kind`, `category` y `favorite` devuelve `{items,categories,page,pageSize,total,pages}`; tamaño máximo 100. |
 | POST | /content | Profesional/admin: `{kind,title,category,body,url,published}` |
 | PUT | /content/:id | Autor profesional o admin: editar/publicar/despublicar |
 | PUT / DELETE | /content/:id/favorite | Sesión: agregar/quitar favorito |

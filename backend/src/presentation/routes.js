@@ -117,7 +117,7 @@ router.get(
 router.get(
   "/users",
   roles("admin"),
-  send((req) => accounts.list(req.query.role)),
+  send((req) => accounts.list(req.query.role, req.query)),
 );
 router.post(
   "/users",
@@ -157,7 +157,7 @@ router.post(
 router.get(
   "/appointments",
   roles("student", "professional"),
-  send((req) => appointments.list(req.user)),
+  send((req) => appointments.list(req.user, req.query)),
 );
 router.post(
   "/appointments",
@@ -172,7 +172,7 @@ router.patch(
 router.get(
   "/patients",
   roles("professional"),
-  send((req) => appointments.patients(req.user)),
+  send((req) => appointments.patients(req.user, req.query)),
 );
 router.get(
   "/appointments/:id/notes",
@@ -214,26 +214,32 @@ router.post("/evaluations/drafts", roles("student"), send((req) => questionnaire
 router.patch("/evaluations/drafts/:id", roles("student"), send((req) => questionnaires.save(req.user, req.params.id, req.body)));
 router.post("/evaluations/consents/:id", roles("student"), send((req) => questionnaires.share(req.user, req.params.id, req.body)));
 router.delete("/evaluations/consents/:id", roles("student"), send((req) => questionnaires.revoke(req.user, req.params.id)));
-router.get("/evaluations/reviews", roles("professional"), send((req) => questionnaires.queue(req.user)));
-router.get("/evaluations/general", roles("professional"), send(() => questionnaires.general()));
+router.get("/evaluations/reviews", roles("professional"), send((req) => questionnaires.queue(req.user, req.query)));
+router.get("/evaluations/general", roles("professional"), send((req) => questionnaires.general(req.query)));
 router.get("/evaluations/forms", roles("professional"), send((req) => questionnaires.myForms(req.user)));
 router.get("/evaluations/forms/:id", roles("professional"), send((req) => questionnaires.form(req.user, req.params.id)));
-router.get("/evaluations/form-students", roles("professional"), send(() => questionnaires.students()));
+router.get("/evaluations/form-students", roles("professional"), send((req) => questionnaires.students(req.query)));
 router.post("/evaluations/forms", roles("professional"), send((req) => questionnaires.saveForm(req.user, null, req.body)));
 router.put("/evaluations/forms/:id", roles("professional"), send((req) => questionnaires.saveForm(req.user, req.params.id, req.body)));
 router.patch("/evaluations/forms/:id/archive", roles("professional"), send((req) => questionnaires.archiveForm(req.user, req.params.id)));
-router.get("/evaluations/forms/:id/recipients", roles("professional"), send((req) => questionnaires.roster(req.user, req.params.id)));
+router.get("/evaluations/forms/:id/recipients", roles("professional"), send((req) => questionnaires.roster(req.user, req.params.id, req.query)));
 router.get("/evaluations/reviews/:id", roles("professional"), send((req) => questionnaires.detail(req.user, req.params.id)));
 router.put("/evaluations/reviews/:id", roles("professional"), send((req) => questionnaires.review(req.user, req.params.id, req.body)));
 router.get("/evaluations/catalog", roles("professional"), send(() => questionnaires.catalog()));
 router.post("/evaluations/catalog/:id/validate", roles("professional"), send((req) => questionnaires.validate(req.user, req.params.id)));
 router.get("/evaluations/admin", roles("admin"), send(() => questionnaires.admin()));
+router.get("/evaluations/assignment-students", roles("admin"), send((req) => questionnaires.students(req.query)));
+router.get("/evaluations/assignments/:studentId", roles("admin"), send((req) => questionnaires.currentAssignment(req.params.studentId)));
 router.post("/evaluations/catalog", roles("admin"), send((req) => questionnaires.saveVersion(req.user, req.body)));
 router.patch("/evaluations/catalog/:id", roles("admin"), send((req) => questionnaires.publish(req.user, req.params.id, req.body)));
 router.put("/evaluations/assignments", roles("admin"), send((req) => questionnaires.assign(req.user, req.body)));
 router.get(
   "/notifications",
-  send((req) => wellbeing.notifications(req.user)),
+  send((req) => wellbeing.notifications(req.user, req.query)),
+);
+router.get(
+  "/notifications/unread-count",
+  send((req) => wellbeing.unreadCount(req.user)),
 );
 router.patch(
   "/notifications/:id",
@@ -257,7 +263,7 @@ router.delete(
 );
 router.get(
   "/posts/:id/comments",
-  send((req) => community.comments(req.user, req.params.id)),
+  send((req) => community.comments(req.user, req.params.id, undefined, req.query)),
 );
 router.post(
   "/posts/:id/comments",
@@ -285,7 +291,7 @@ router.post(
 );
 router.get(
   "/content",
-  send((req) => community.content(req.user)),
+  send((req) => community.content(req.user, req.query)),
 );
 router.post(
   "/content",

@@ -7,15 +7,66 @@ import { publicUser } from "./auth-service.js";
 import { contact, isDemo, maySignIn, professional } from "../domain/onboarding.js";
 import { emailVerification, requireVerificationMail } from "./email-verification-service.js";
 import { z } from "zod";
+import { demoAccountsEnabled } from "../domain/onboarding.js";
+
+const accountListQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  q: z.string().trim().max(120).default(""),
+  status: z.enum(["all", "true", "false"]).default("all"),
+});
 
 function professionalValues({ firstName, lastName, ...fields }) {
   return { ...fields, first_name: firstName, last_name: lastName, name: `${firstName} ${lastName}` };
 }
 
 export const accounts = {
-  async list(role) {
+  async list(role, input = {}) {
     s.role.parse(role);
-    return (await repo.execute("account_1", [role])).map(publicUser);
+    const { page, pageSize, q, status } = accountListQuery.parse(input);
+    const conditions = ["u.role=?", "u.deleted_at IS NULL"];
+    const params = [role];
+
+    if (q) {
+      const pattern = `%${q.replace(/[!%_]/g, "!$&")}%`;
+      conditions.push("(u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR u.specialty LIKE ? ESCAPE '!' OR u.license LIKE ? ESCAPE '!')");
+      params.push(pattern, pattern, pattern, pattern);
+    }
+
+    if (status !== "all") {
+      const canSignIn = `(u.active=1 AND (
+        (u.email_verified_at IS NOT NULL AND (u.role<>'professional' OR u.professional_approved_at IS NOT NULL))
+        OR (?=1 AND u.onboarding='legacy' AND u.email IN (
+          'admin@aluna.test','profesional1@aluna.test','profesional2@aluna.test',
+          'estudiante1@aluna.test','estudiante2@aluna.test'
+        ))
+      ))`;
+      conditions.push(status === "true" ? canSignIn : `NOT ${canSignIn}`);
+      params.push(Number(demoAccountsEnabled()));
+    }
+
+    const where = conditions.join(" AND ");
+    const [count] = await repo.query(`SELECT COUNT(*) AS total FROM users u WHERE ${where}`, params);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, pages);
+    const offset = (currentPage - 1) * pageSize;
+    const rows = await repo.query(
+      `SELECT u.id,u.name,u.email,u.role,u.active,u.phone,u.career,u.specialty,u.license,
+              u.first_name,u.last_name,u.email_verified_at,u.professional_approved_at,u.onboarding,
+              (p.photo IS NOT NULL) AS has_photo
+         FROM users u LEFT JOIN account_profiles p ON p.user_id=u.id
+        WHERE ${where}
+        ORDER BY u.created_at DESC,u.id DESC LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset],
+    );
+    return {
+      items: rows.map(publicUser),
+      page: currentPage,
+      pageSize,
+      total,
+      pages,
+    };
   },
   async create(actor, input) {
     if (input?.role === "professional") {

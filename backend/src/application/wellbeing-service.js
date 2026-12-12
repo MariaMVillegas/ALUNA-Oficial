@@ -6,6 +6,13 @@ import { sqlDate } from "../infrastructure/security.js";
 import { ensure } from "../domain/errors.js";
 
 const limaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" });
+const notificationQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  q: z.string().trim().max(120).default(""),
+  status: z.enum(["", "read", "unread"]).default(""),
+});
+const searchPattern = (q) => q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
 export const wellbeing = {
   moods: (u) => repo.execute("wellbeing_1", [u.id]),
   addMood(u, input) {
@@ -49,7 +56,24 @@ export const wellbeing = {
         z.array(z.number().int().min(0).max(3)).length(8).parse(input.answers),
       ),
     }),
-  notifications: (u) => repo.execute("wellbeing_4", [u.id]),
+  async notifications(u, input = {}) {
+    const { page: requestedPage, pageSize, q, status } = notificationQuery.parse(input);
+    const pattern = searchPattern(q);
+    const read = status === "read" ? 1 : 0;
+    const params = [u.id, status, read, pattern, pattern];
+    const [count] = await repo.execute("wellbeing_notifications_count", params);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = await repo.execute("wellbeing_notifications_page", [
+      ...params, pageSize, (page - 1) * pageSize,
+    ]);
+    return { items, page, pageSize, total, pages };
+  },
+  async unreadCount(u) {
+    const [row] = await repo.execute("wellbeing_unread_count", [u.id]);
+    return { count: Number(row.total) };
+  },
   async read(u, id) {
     s.uuid.parse(id);
     await repo.execute("wellbeing_5", [id, u.id]);

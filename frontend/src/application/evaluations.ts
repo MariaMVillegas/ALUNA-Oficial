@@ -1,4 +1,5 @@
 import { http } from "../infrastructure/http";
+import type { PageResult } from "../domain/models";
 
 export type QuestionType = "short" | "long" | "single" | "multiple" | "boolean" | "rating";
 export type Answer = number | string | boolean | number[] | null;
@@ -38,18 +39,44 @@ export const evaluationService = {
     http<{ revision: number }>("/evaluations/drafts/" + id, "PATCH", input),
   share: (id: string) => http("/evaluations/consents/" + id, "POST", { consent: true }),
   revoke: (id: string) => http("/evaluations/consents/" + id, "DELETE"),
-  queue: () => http<QueueItem[]>("/evaluations/reviews"),
-  general: () => http<(QueueItem & { career: string })[]>("/evaluations/general"),
+  queue: (options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page), pageSize: String(options.pageSize), q: options.q, status: options.status,
+    });
+    return http<PageResult<QueueItem>>("/evaluations/reviews?" + query);
+  },
+  general: (options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page), pageSize: String(options.pageSize), q: options.q, status: options.status,
+    });
+    return http<PageResult<QueueItem & { career: string }>>("/evaluations/general?" + query);
+  },
   forms: () => http<ProfessionalForm[]>("/evaluations/forms"),
-  formStudents: () => http<{ id: string; name: string; career: string }[]>("/evaluations/form-students"),
+  formStudents: (q = "", selectedId = "") => {
+    const query = new URLSearchParams({ q });
+    if (selectedId) query.set("selectedId", selectedId);
+    return http<{ id: string; name: string; career: string }[]>("/evaluations/form-students?" + query);
+  },
+  assignmentStudents: (q = "", selectedId = "") => {
+    const query = new URLSearchParams({ q });
+    if (selectedId) query.set("selectedId", selectedId);
+    return http<{ id: string; name: string; career: string }[]>("/evaluations/assignment-students?" + query);
+  },
+  currentAssignment: (studentId: string) =>
+    http<{ professional_id: string } | null>("/evaluations/assignments/" + studentId),
   saveForm: (id: string | undefined, input: FormInput) => http<{ id: string }>(id ? "/evaluations/forms/" + id : "/evaluations/forms", id ? "PUT" : "POST", input),
   archiveForm: (id: string) => http("/evaluations/forms/" + id + "/archive", "PATCH", {}),
-  recipients: (id: string) => http<Recipient[]>("/evaluations/forms/" + id + "/recipients"),
+  recipients: (id: string, options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page), pageSize: String(options.pageSize), q: options.q, status: options.status,
+    });
+    return http<PageResult<Recipient>>("/evaluations/forms/" + id + "/recipients?" + query);
+  },
   detail: (id: string) => http<ReviewDetail>("/evaluations/reviews/" + id),
   review: (id: string, input: unknown) => http("/evaluations/reviews/" + id, "PUT", input),
   catalog: () => http<Version[]>("/evaluations/catalog"),
   validate: (id: string) => http("/evaluations/catalog/" + id + "/validate", "POST", {}),
-  admin: () => http<{ catalog: Version[]; people: Person[]; assignments: Array<{ student_id: string; professional_id: string }>; stats: { submissions: number; participants: number } | null }>("/evaluations/admin"),
+  admin: () => http<{ catalog: Version[]; people: Person[]; stats: { submissions: number; participants: number } | null }>("/evaluations/admin"),
   version: (input: Definition & { previousId?: string }) => http("/evaluations/catalog", "POST", input),
   publish: (id: string, active: boolean) => http("/evaluations/catalog/" + id, "PATCH", { active }),
   assign: (studentId: string, professionalId: string | null) => http("/evaluations/assignments", "PUT", { studentId, professionalId }),

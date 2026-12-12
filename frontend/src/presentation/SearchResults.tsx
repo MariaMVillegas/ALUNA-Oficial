@@ -1,22 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAction, useLoad } from "../application/hooks";
-import { normalizeSearch } from "../application/search";
 import { dataService } from "../application/services";
-import { StoryPlayer } from "./StoryPlayer";
-import { Feedback, Panel } from "./ui";
+import { StoryPlayer, storyAudioUrl } from "./StoryPlayer";
+import { Feedback, Pagination, Panel } from "./ui";
 
 export function SearchResults({ query }: { query: string }) {
-  const data = useLoad(() => dataService.list("content"));
+  const [page, setPage] = useState(1);
+  const data = useLoad(
+    () => dataService.contentPage({ page, pageSize: 24, q: query }),
+    [page, query],
+  );
   const action = useAction();
   const [opened, setOpened] = useState<{ id: string; query: string } | null>(null);
-  const terms = normalizeSearch(query).split(" ").filter(Boolean);
-  const matches = (data.data ?? []).filter((item) => {
-    const text = normalizeSearch(`${item.title} ${item.category} ${item.body}`);
-    return terms.length > 0 && terms.every((term) => text.includes(term));
-  });
+  const matches = data.data?.items ?? [];
   const story = opened?.query === query
     ? matches.find((item) => item.id === opened.id && item.kind === "story")
     : undefined;
+  useEffect(() => {
+    setPage(1);
+    setOpened(null);
+  }, [query]);
 
   if (story) {
     return (
@@ -41,9 +44,9 @@ export function SearchResults({ query }: { query: string }) {
       {data.data !== null && (
         <>
           <p role="status">
-            {matches.length === 0
+            {data.data.total === 0
               ? "No encontramos coincidencias. Prueba otra palabra."
-              : `${matches.length} ${matches.length === 1 ? "resultado" : "resultados"}.`}
+              : `${data.data.total} ${data.data.total === 1 ? "resultado" : "resultados"}.`}
           </p>
           {matches.map((item) => (
             <article className="live-row" key={item.id}>
@@ -51,7 +54,7 @@ export function SearchResults({ query }: { query: string }) {
               <p>{item.kind === "story" ? "Cuento" : "Recurso"} · {item.category}{!item.published && " · Borrador"}</p>
               {item.kind === "story" ? (
                 <button type="button" onClick={() => setOpened({ id: item.id, query })}>
-                  {item.url ? "Escuchar cuento" : "Leer cuento"}
+                  {storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}
                 </button>
               ) : (
                 <details>
@@ -64,6 +67,12 @@ export function SearchResults({ query }: { query: string }) {
               )}
             </article>
           ))}
+          {data.data.total > 0 && <Pagination
+            page={data.data.page}
+            pages={data.data.pages}
+            total={data.data.total}
+            onChange={setPage}
+          />}
         </>
       )}
     </Panel>

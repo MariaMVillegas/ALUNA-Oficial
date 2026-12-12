@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { evaluationService as service, type Answer, type FormInput, type ProfessionalForm, type Question, type QuestionType } from "../application/evaluations";
 import { useAction, useLoad } from "../application/hooks";
-import { normalizeSearch } from "../application/search";
 import { dateLabel } from "../domain/models";
 import { dayInLima, formatTime, parseDateTime } from "../i18n/formats";
 import { evaluationTitle, fromJSON, QuestionControl, when } from "./Questionnaires";
 import { ReviewForm } from "./EvaluationManagement";
-import { Confirm, Empty, Feedback, Field, Panel, StatusBadge } from "./ui";
+import { Confirm, Empty, Feedback, Field, Pagination, Panel, StatusBadge } from "./ui";
 
 const tabs = ["Respuestas generales", "Mis formularios", "Crear formulario", "Respuestas recibidas"] as const;
 const types: Record<QuestionType, string> = {
@@ -31,9 +30,14 @@ function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input
   const [audience, setAudience] = useState<"individual" | "all">(draft?.audience ?? "individual");
   const [student, setStudent] = useState(draft?.target_student_id ?? "");
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
   const [preview, setPreview] = useState(false);
-  const students = useLoad(service.formStudents);
+  const students = useLoad(() => service.formStudents(search, student), [search, student]);
   const date = draft?.deadline ? parseDateTime(draft.deadline) : null;
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSearch(query), 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
   const update = (index: number, patch: Partial<Question>) => setQuestions((items) => items.map((q, i) => i === index ? { ...q, ...patch } : q));
   const move = (index: number, offset: number) => setQuestions((items) => {
     const next = [...items];
@@ -82,10 +86,10 @@ function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input
     {audience === "individual" && <>
       <Feedback state={students} /><Field label="Buscar usuario"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
       <Field label="Usuario"><select required value={student} onChange={(e) => setStudent(e.target.value)}><option value="">Selecciona un usuario</option>
-        {students.data?.filter((s) => s.id === student || normalizeSearch(`${s.name} ${s.career}`).includes(normalizeSearch(query))).map((s) =>
+        {students.data?.map((s) =>
           <option key={s.id} value={s.id}>{s.name}{s.career ? " · " + s.career : ""}</option>)}
       </select></Field>
-      {students.data && <Empty items={students.data.filter((s) => s.id === student || normalizeSearch(`${s.name} ${s.career}`).includes(normalizeSearch(query)))} message="No hay usuarios que coincidan con esta búsqueda." />}
+      {students.data && <Empty items={students.data} message="No hay usuarios que coincidan con esta búsqueda." />}
     </>}
     <div className="live-actions">
       <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>Previsualizar</button>
@@ -105,14 +109,48 @@ export function ProfessionalForms() {
   const [editing, setEditing] = useState<ProfessionalForm>();
   const [viewing, setViewing] = useState<ProfessionalForm>();
   const [archive, setArchive] = useState<ProfessionalForm>();
-  const general = useLoad(service.general);
+  const [generalPage, setGeneralPage] = useState(1);
+  const [generalSearch, setGeneralSearch] = useState("");
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterQuery, setRosterQuery] = useState("");
+  const [rosterSearch, setRosterSearch] = useState("");
+  const [rosterStatus, setRosterStatus] = useState("");
+  const general = useLoad(
+    () => service.general({ page: generalPage, pageSize: 25, q: generalSearch, status: filter }),
+    [generalPage, generalSearch, filter],
+  );
   const myForms = useLoad(service.forms);
-  const roster = useLoad(() => formId ? service.recipients(formId) : Promise.resolve(null), [formId]);
+  const roster = useLoad(
+    () => formId
+      ? service.recipients(formId, { page: rosterPage, pageSize: 25, q: rosterSearch, status: rosterStatus })
+      : Promise.resolve(null),
+    [formId, rosterPage, rosterSearch, rosterStatus],
+  );
   const action = useAction();
-  const rows = general.data?.filter((item) => (!filter || item.review_state === filter) &&
-    normalizeSearch(`${item.name} ${item.career} ${evaluationTitle(item)}`).includes(normalizeSearch(query)));
+  const rows = general.data?.items ?? [];
+  const recipientRows = roster.data?.items ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setGeneralPage(1);
+      setGeneralSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setRosterPage(1);
+      setRosterSearch(rosterQuery);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [rosterQuery]);
+  useEffect(() => {
+    if (general.data && generalPage > general.data.pages) setGeneralPage(general.data.page);
+  }, [general.data, generalPage]);
+  useEffect(() => {
+    if (roster.data && rosterPage > roster.data.pages) setRosterPage(roster.data.page);
+  }, [roster.data, rosterPage]);
   const current = myForms.data?.find((item) => item.id === formId);
-  const viewResponses = (id: string) => { setFormId(id); setTab("Respuestas recibidas"); };
+  const viewResponses = (id: string) => { setFormId(id); setRosterPage(1); setTab("Respuestas recibidas"); };
   if (reviewId) return <ReviewForm key={reviewId} id={reviewId} back={() => { setReviewId(""); void general.reload(); void roster.reload(); }} />;
   if (viewing) return <Panel title={viewing.title}><p>{viewing.description}</p>
     <FormPreview questions={fromJSON(viewing.questions)} /><button onClick={() => setViewing(undefined)}>Volver a mis formularios</button></Panel>;
@@ -127,13 +165,14 @@ export function ProfessionalForms() {
     {tab === "Respuestas generales" && <>
       <Feedback state={general} />
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
-      <Field label="Estado"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Todos</option>
+      <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setGeneralPage(1); }}><option value="">Todos</option>
         {Object.entries(reviewStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field></div>
-      <Empty items={rows ?? null} message="No hay respuestas generales autorizadas para este filtro." />
-      {!!rows?.length && <div className="live-scroll" role="region" aria-label="Respuestas autorizadas desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
+      <Empty items={general.data ? rows : null} message="No hay respuestas generales autorizadas para este filtro." />
+      {!!rows.length && <div className="live-scroll" role="region" aria-label="Respuestas autorizadas desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{rows.map((item) => <tr key={item.consent_id}><td>{item.name}</td><td>{item.career || "—"}</td><td>{evaluationTitle(item)}</td><td>{when(item)}</td>
           <td><StatusBadge status={item.review_state === "reviewed" ? "completed" : "pending"} label={reviewStates[item.review_state]} /></td>
           <td><button onClick={() => setReviewId(item.consent_id)}>Ver respuestas</button></td></tr>)}</tbody></table></div>}
+      {general.data && <Pagination page={general.data.page} pages={general.data.pages} total={general.data.total} onChange={setGeneralPage} />}
     </>}
     {tab === "Mis formularios" && <>
       <Feedback state={myForms} /><Empty items={myForms.data} message="Todavía no has creado formularios." />
@@ -159,15 +198,22 @@ export function ProfessionalForms() {
         input.publish ? "Formulario publicado y asignado." : "Borrador guardado.")) { setEditing(undefined); setTab("Mis formularios"); }
     }} />}
     {tab === "Respuestas recibidas" && <>
-      <Field label="Formulario"><select value={formId} onChange={(e) => setFormId(e.target.value)}><option value="">Elige un formulario</option>
+      <Field label="Formulario"><select value={formId} onChange={(e) => { setFormId(e.target.value); setRosterPage(1); }}><option value="">Elige un formulario</option>
         {myForms.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
       {current && <p>Participación: {current.assigned_count ? Math.round(current.responded_count / current.assigned_count * 100) : 0} %</p>}
-      <Feedback state={roster} /><Empty items={roster.data} message="Este formulario todavía no tiene destinatarios." />
-      {!!roster.data?.length && <div className="live-scroll" role="region" aria-label="Destinatarios del formulario desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
-        <tbody>{roster.data.map((item, i) => <tr key={i}><td>{item.name}</td><td>{dateLabel(item.assigned_at)}</td>
+      <div className="live-actions">
+        <Field label="Buscar destinatario"><input type="search" value={rosterQuery} onChange={(e) => setRosterQuery(e.target.value)} /></Field>
+        <Field label="Estado de respuesta"><select value={rosterStatus} onChange={(e) => { setRosterStatus(e.target.value); setRosterPage(1); }}>
+          <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Respondido</option>
+        </select></Field>
+      </div>
+      <Feedback state={roster} /><Empty items={roster.data?.items ?? null} message="Este formulario todavía no tiene destinatarios." />
+      {!!recipientRows.length && <div className="live-scroll" role="region" aria-label="Destinatarios del formulario desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody>{recipientRows.map((item, i) => <tr key={i}><td>{item.name}</td><td>{dateLabel(item.assigned_at)}</td>
           <td>{item.submitted_at ? dateLabel(item.submitted_at) : "—"}</td><td>{states[item.response_state]}</td>
           <td>{item.consent_id ? <button onClick={() => setReviewId(item.consent_id!)}>Ver respuestas</button>
             : item.response_state === "submitted" ? "Sin autorización" : "—"}</td></tr>)}</tbody></table></div>}
+      {roster.data && <Pagination page={roster.data.page} pages={roster.data.pages} total={roster.data.total} onChange={setRosterPage} />}
     </>}
     {archive && <Confirm message="¿Archivar este formulario? Se conservarán las respuestas ya enviadas." busy={action.busy} error={action.error}
       onCancel={() => setArchive(undefined)} onConfirm={() => void action.run(async () => {

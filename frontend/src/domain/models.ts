@@ -32,6 +32,13 @@ export interface Row {
   id: string;
   [key: string]: any;
 }
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  pages: number;
+}
 export interface MyAccount extends User, ProfessionalInformation {
   professionalDescription: string;
   professionalHeadline: string;

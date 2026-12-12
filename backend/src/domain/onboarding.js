@@ -42,6 +42,8 @@ function allowLocalDemos() {
   return process.env.NODE_ENV === "development" && setting === "true";
 }
 
+export const demoAccountsEnabled = allowLocalDemos;
+
 export const isDemo = user => allowLocalDemos() && user.onboarding === "legacy" &&
   Object.hasOwn(demos, user.email) && demos[user.email] === user.role;
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./wall-composer.css";
 import { StoryPlayer, storyAudioUrl, storyCover } from "./StoryPlayer";
 import { Play, Heart, Lock, Check, LoaderCircle, XCircle, MessageCircle, Flag, BookOpen, Search } from "lucide-react";
@@ -6,15 +6,34 @@ import { dataService, currentUser } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
 import { normalizeSearch } from "../application/search";
 import { dateLabel, statusLabel, type Role, type Row } from "../domain/models";
-import { Panel, Field, Feedback, Empty, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Pagination, StatusBadge } from "./ui";
 export function Wall() {
-  const data = useLoad(() => dataService.list("posts")),
-    action = useAction();
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [category, setCategory] = useState("");
+  const data = useLoad(
+    () => dataService.postsPage({ page, pageSize: 25, q: search, status, category }),
+    [page, search, status, category],
+  );
+  const action = useAction();
   const publish = useAction();
   const [body, setBody] = useState("");
   const [phase, setPhase] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [comments, setComments] = useState<string | null>(null),
     [report, setReport] = useState<string | null>(null);
+  const rows = data.data?.items ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (data.data && page > data.data.pages) setPage(data.data.page);
+  }, [data.data, page]);
   return (
     <Panel title="Muro de la comunidad">
       <p>
@@ -23,6 +42,24 @@ export function Wall() {
       </p>
       <Feedback state={data} />
       <Feedback state={action} />
+      <div className="live-actions">
+        <Field label="Buscar publicación">
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </Field>
+        <Field label="Estado">
+          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <option value="">Todas</option>
+            <option value="published">Publicadas</option>
+            <option value="pending">Pendientes</option>
+          </select>
+        </Field>
+        <Field label="Categoría">
+          <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
+            <option value="">Todas</option>
+            {["Apoyo", "Logros", "Dudas", "Consejos"].map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </Field>
+      </div>
       <form className="wall-composer" onSubmit={async (e) => {
         e.preventDefault();
         if (publish.busy) return;
@@ -36,6 +73,7 @@ export function Wall() {
         setPhase(ok ? "success" : "error");
         if (ok) {
           setBody("");
+          setPage(1);
           void data.reload();
         }
       }}>
@@ -52,8 +90,8 @@ export function Wall() {
         </div>
         <span className="wall-result" role="status" aria-live="polite">{phase === "success" ? "Publicación enviada a moderación." : phase === "error" ? (publish.error || "Revisa el contenido antes de enviar.") : ""}</span>
       </form>
-      <Empty items={data.data} />
-      {data.data?.map((p) => (
+      <Empty items={rows} />
+      {rows.map((p) => (
         <article className="live-row community-post" key={p.id}>
           <div className="community-post-heading">
             <span className="aluna-icon-tile"><MessageCircle size={20} aria-hidden="true" /></span>
@@ -105,6 +143,7 @@ export function Wall() {
           )}
         </article>
       ))}
+      {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
       <button onClick={() => data.reload({ feedback: true })}>
         Actualizar muro
       </button>
@@ -112,14 +151,16 @@ export function Wall() {
   );
 }
 function Comments({ id }: { id: string }) {
-  const data = useLoad(() => dataService.comments(id), [id]),
-    action = useAction();
+  const [page, setPage] = useState(1);
+  const data = useLoad(() => dataService.commentsPage(id, page, 25), [id, page]);
+  const action = useAction();
+  const rows = data.data?.items ?? [];
   return (
     <div>
       <Feedback state={data} />
       <Feedback state={action} />
-      <Empty items={data.data} message="Todavía no hay comentarios en esta publicación." />
-      {data.data?.map((c) => (
+      <Empty items={rows} message="Todavía no hay comentarios en esta publicación." />
+      {rows.map((c) => (
         <p className="live-row" key={c.id}>
           {c.body} · {statusLabel[c.status]}
         </p>
@@ -132,6 +173,7 @@ function Comments({ id }: { id: string }) {
           void action.run(async () => {
             await dataService.comment(id, body);
             f.reset();
+            setPage(1);
             await data.reload();
           }, "Comentario enviado a revisión.");
         }}
@@ -141,6 +183,7 @@ function Comments({ id }: { id: string }) {
         </Field>
         <button disabled={action.busy}>Comentar</button>
       </form>
+      {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
     </div>
   );
 }
@@ -210,27 +253,43 @@ export function Content({
   kind: "story" | "resource";
   role: Role;
 }) {
-  const data = useLoad(() => dataService.list("content")),
-    action = useAction();
   const [query, setQuery] = useState(""),
+    [search, setSearch] = useState(""),
+    [page, setPage] = useState(1),
     [favorites, setFavorites] = useState(false),
     [edit, setEdit] = useState<Row | null>(null),
     [show, setShow] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [category, setCategory] = useState("");
-  const catalog = (data.data ?? []).filter((item) => item.kind === kind);
-  const categories = [...new Set(catalog.map((item) => String(item.category)))];
-  const terms = normalizeSearch(query).split(" ").filter(Boolean);
-  const rows = catalog.filter((item) => {
-    const searchable = normalizeSearch(`${item.title} ${item.category} ${item.body}`);
-    return terms.every((term) => searchable.includes(term)) && (!favorites || item.favorite)
-      && (!category || item.category === category);
-  });
+  const data = useLoad(
+    () => dataService.contentPage({
+      page,
+      pageSize: 24,
+      q: search,
+      kind,
+      category,
+      favorite: favorites,
+    }),
+    [kind, page, search, category, favorites],
+  );
+  const action = useAction();
+  const rows = data.data?.items ?? [];
+  const categories = data.data?.categories ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (data.data && page > data.data.pages) setPage(data.data.page);
+  }, [data.data, page]);
   const toggleFavorite = (item: Row, source?: HTMLElement) => void action.run(async () => {
     await dataService.favorite(item.id, !item.favorite);
     await data.reload();
   }, item.favorite ? "Favorito eliminado." : "Favorito guardado.", "success", source);
-  const selectedStory = data.data?.find(c => c.id === selected && c.kind === "story");
+  const selectedStory = data.data?.items.find(c => c.id === selected && c.kind === "story");
   if (selectedStory) return <StoryPlayer key={selectedStory.id} story={selectedStory} close={()=>setSelected(null)} favorite={() => toggleFavorite(selectedStory)}/>;
   return (
     <Panel title={kind === "story" ? "Cuentos para tu bienestar" : "Recursos"}>
@@ -248,7 +307,10 @@ export function Content({
         </label>
         <button
           aria-pressed={favorites}
-          onClick={() => setFavorites(!favorites)}
+          onClick={() => {
+            setFavorites(!favorites);
+            setPage(1);
+          }}
         >
           {favorites ? "Ver todos" : "Ver favoritos"}
         </button>
@@ -282,7 +344,8 @@ export function Content({
               if (edit) await dataService.content(edit.id, input);
               else await dataService.add("content", input);
               setShow(false);
-              await data.reload();
+              if (!edit) setPage(1);
+              else await data.reload();
             });
           }}
         >
@@ -337,9 +400,9 @@ export function Content({
       )}
       {!!categories.length && <div className="rf21-filters" role="group" aria-label="Categoría">
         <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>Todos</button>
-        {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
+        {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(name); setPage(1); }}>{name}</button>)}
       </div>}
-      {data.data && <Empty items={rows ?? []} message="No se encontraron resultados." />}
+      {data.data && <Empty items={rows} message="No se encontraron resultados." />}
       {!!rows.length && <div className="rf21-grid">{rows.map((item) => <article key={item.id} className="rf21-card">
         <img src={kind === "story" ? storyCover(item) : resourceCover(item.category)} alt="" loading="lazy" />
         {!!item.published && <button type="button" className="rf21-heart" aria-label={item.favorite ? "Quitar favorito" : "Guardar favorito"} aria-pressed={!!item.favorite} disabled={action.busy} onClick={(event) => toggleFavorite(item, event.currentTarget)}><Heart size={19} aria-hidden="true" fill={item.favorite ? "currentColor" : "none"} /></button>}
@@ -348,7 +411,7 @@ export function Content({
           {!item.published && <StatusBadge status="pending" label="Borrador" />}
           <h3 translate="no">{item.title}</h3>
           {item.body && <p className="catalog-summary" translate="no">{String(item.body).replace(/\s+/g, " ").trim()}</p>}
-          {kind === "story" ? <button type="button" className="rf21-open aluna-button-primary" onClick={() => setSelected(item.id)}>{item.url ? <Play size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}{item.url ? "Escuchar cuento" : "Leer cuento"}</button> : <details>
+          {kind === "story" ? <button type="button" className="rf21-open aluna-button-primary" onClick={() => setSelected(item.id)}>{storyAudioUrl(item.url) ? <Play size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}{storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}</button> : <details>
             <summary>Leer contenido</summary>
             <p className="live-content" translate="no">{item.body}</p>
             {/^https?:\/\//i.test(String(item.url ?? "")) && <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>}
@@ -359,6 +422,7 @@ export function Content({
           }}>Editar / despublicar</button>}
         </div>
       </article>)}</div>}
+      {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
       <button onClick={() => data.reload({ feedback: true })}>Actualizar</button>
     </Panel>
   );

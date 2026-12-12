@@ -41,6 +41,19 @@ const draftDefinition = formFields.extend({
     max: z.number().int().min(0).max(100).optional(),
   })).min(1).max(50),
 });
+const reviewListQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  q: z.string().trim().max(120).default(""),
+  status: z.enum(["", "pending", "in_review", "reviewed"]).default(""),
+});
+const recipientListQuery = reviewListQuery.extend({
+  status: z.enum(["", "pending", "draft", "submitted"]).default(""),
+});
+const searchPattern = (q) => q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
+const pageResult = (items, page, pageSize, total) => ({
+  items, page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)),
+});
 
 const isOpen = (v) => v.state === "published" && (!v.deadline || Date.parse(v.deadline.replace(" ", "T")+"Z") > Date.now());
 
@@ -152,8 +165,26 @@ export const questionnaires = {
       await repo.audit(u.id, "questionnaire.private.revoke", id, db);
     });
   },
-  queue: (u) => access.queue(u.id),
-  general: () => forms.team(),
+  async queue(u, input = {}) {
+    const { page: requestedPage, pageSize, q, status } = recipientListQuery.parse(input);
+    const pattern = searchPattern(q);
+    const count = await access.queueCount(u.id, status, pattern);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = await access.queue(u.id, status, pattern, pageSize, (page - 1) * pageSize);
+    return pageResult(items, page, pageSize, total);
+  },
+  async general(input = {}) {
+    const { page: requestedPage, pageSize, q, status } = reviewListQuery.parse(input);
+    const pattern = searchPattern(q);
+    const count = await forms.teamCount(status, pattern);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = await forms.team(status, pattern, pageSize, (page - 1) * pageSize);
+    return pageResult(items, page, pageSize, total);
+  },
   detail(u, id) {
     uuid.parse(id);
     return transaction(async (db) => {
@@ -189,10 +220,14 @@ export const questionnaires = {
   },
   catalog: () => versions.list(false),
   async admin() {
-    const [catalog, people, current, stats] = await Promise.all([
-      versions.list(false), assignments.people(), assignments.adminList(), submissions.statistics(),
+    const [catalog, people, stats] = await Promise.all([
+      versions.list(false), assignments.people(), submissions.statistics(),
     ]);
-    return { catalog, people, assignments: current, stats: Number(stats.participants) >= 5 ? stats : null };
+    return { catalog, people, stats: Number(stats.participants) >= 5 ? stats : null };
+  },
+  async currentAssignment(studentId) {
+    uuid.parse(studentId);
+    return assignments.forStudent(studentId);
   },
   saveVersion(u, input) {
     const d = definition.extend({ previousId: uuid.optional() }).parse(input);
@@ -265,13 +300,29 @@ export const questionnaires = {
     ensure(form, 404, "Formulario no encontrado.");
     return form;
   },
-  students: () => forms.students(),
-  roster: (u, id) => {
+  students(input = {}) {
+    const { q, selectedId } = z.object({
+      q: z.string().trim().max(120).default(""),
+      selectedId: uuid.optional(),
+    }).parse(input);
+    const pattern = q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
+    return forms.students({ pattern, selectedId });
+  },
+  roster: (u, id, input = {}) => {
     uuid.parse(id);
     return transaction(async (db) => {
       const form = await versions.get(id, db);
       ensure(form?.created_by === u.id, 404, "Formulario no encontrado.");
-      return forms.recipients(id, u.id);
+      const { page: requestedPage, pageSize, q, status } = reviewListQuery.parse(input);
+      const pattern = searchPattern(q);
+      const count = await forms.recipientsCount(id, u.id, pattern, status);
+      const total = Number(count.total);
+      const pages = Math.max(1, Math.ceil(total / pageSize));
+      const page = Math.min(requestedPage, pages);
+      const items = await forms.recipients(
+        id, u.id, pattern, status, pageSize, (page - 1) * pageSize,
+      );
+      return pageResult(items, page, pageSize, total);
     });
   },
   saveForm(u, id, input) {
@@ -312,10 +363,19 @@ export const questionnaires = {
           [d.audience, d.studentId ?? null], db,
         );
         ensure(recipients.length, 400, "No hay usuarios activos para esta asignación.");
-        for (const student of recipients) {
-          await repo.create("questionnaire_recipients", { version_id: formId, student_id: student.id }, db);
-          await repo.notify(student.id, "Tienes un formulario nuevo en Cuestionarios.", db);
-        }
+        const [inserted] = await repo.query(
+          `INSERT INTO questionnaire_recipients (id,version_id,student_id)
+           SELECT UUID(),?,id FROM users
+           WHERE role='student' AND active=1 AND deleted_at IS NULL AND (?='all' OR id=?)`,
+          [formId, d.audience, d.studentId ?? null], db,
+        );
+        ensure(inserted.affectedRows === recipients.length, 409, "La lista de destinatarios cambió. Vuelve a intentarlo.");
+        await repo.query(
+          `INSERT INTO notifications (id,user_id,message)
+           SELECT UUID(),student_id,'Tienes un formulario nuevo en Cuestionarios.'
+           FROM questionnaire_recipients WHERE version_id=?`,
+          [formId], db,
+        );
       }
       await repo.audit(u.id, publish ? "questionnaire.private.form.publish" : "questionnaire.private.form.save", formId, db);
       return { id: formId };

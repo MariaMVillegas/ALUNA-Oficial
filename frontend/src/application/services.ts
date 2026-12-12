@@ -1,5 +1,5 @@
 import { http, uploadStoryAudio } from "../infrastructure/http";
-import type { User, Role, Row, PublicPost, MyAccount, DirectoryProfessional } from "../domain/models";
+import type { User, Role, Row, PublicPost, MyAccount, DirectoryProfessional, PageResult } from "../domain/models";
 export let currentUser: User | null = null;
 export type EmailChallenge = {
   pending: true;
@@ -64,7 +64,16 @@ export const authService = {
     http("/auth/reset", "POST", { token, password }),
 };
 export const accountService = {
-  list: (role: Role) => http<User[]>("/users?role=" + role),
+  list: (role: Role, options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      role,
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+      status: options.status,
+    });
+    return http<PageResult<User>>("/users?" + query);
+  },
   create: (d: unknown) => http<User & { delivered?: boolean }>("/users", "POST", d),
   resendInvite: (id: string) => http<{ delivered: boolean }>("/users/" + id + "/resend-invite", "POST", {}),
   update: (id: string, d: unknown) => http("/users/" + id, "PATCH", d),
@@ -93,6 +102,61 @@ export const dataService = {
       | "content"
       | "audit",
   ) => http<Row[]>("/" + name),
+  appointmentsPage: (options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+      status: options.status,
+    });
+    return http<PageResult<Row>>("/appointments?" + query);
+  },
+  patientsPage: (options: { page: number; pageSize: number; q: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+    });
+    return http<PageResult<Row>>("/patients?" + query);
+  },
+  notificationPage: (options: { page: number; pageSize: number; q: string; status: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+      status: options.status,
+    });
+    return http<PageResult<Row>>("/notifications?" + query);
+  },
+  unreadNotifications: () => http<{ count: number }>("/notifications/unread-count"),
+  postsPage: (options: { page: number; pageSize: number; q: string; status: string; category: string }) => {
+    const query = new URLSearchParams({
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+      status: options.status,
+      category: options.category,
+    });
+    return http<PageResult<Row>>("/posts?" + query);
+  },
+  contentPage: (options: {
+    page: number;
+    pageSize: number;
+    q: string;
+    kind?: "story" | "resource";
+    category?: string;
+    favorite?: boolean;
+  }) => {
+    const query = new URLSearchParams({
+      page: String(options.page),
+      pageSize: String(options.pageSize),
+      q: options.q,
+      kind: options.kind ?? "",
+      category: options.category ?? "",
+      favorite: String(options.favorite ?? false),
+    });
+    return http<PageResult<Row> & { categories: string[] }>("/content?" + query);
+  },
   add: (
     name:
       | "moods"
@@ -121,6 +185,10 @@ export const dataService = {
   like: (id: string, on: boolean) =>
     http("/posts/" + id + "/like", on ? "PUT" : "DELETE"),
   comments: (id: string) => http<Row[]>("/posts/" + id + "/comments"),
+  commentsPage: (id: string, page: number, pageSize: number) => {
+    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    return http<PageResult<Row>>("/posts/" + id + "/comments?" + query);
+  },
   comment: (id: string, body: string) =>
     http("/posts/" + id + "/comments", "POST", { body }),
   report: (id: string, reason: string) =>

@@ -2,8 +2,6 @@
 const approvedProfessional = `((u.email_verified_at IS NOT NULL AND u.professional_approved_at IS NOT NULL)
  OR (? = 1 AND u.onboarding='legacy' AND u.email IN ('profesional1@aluna.test','profesional2@aluna.test')))`;
 export const statements = {
-  account_1:
-    "SELECT * FROM users WHERE role=? AND deleted_at IS NULL ORDER BY created_at DESC",
   account_2:
     "SELECT id,email,role,active,onboarding,email_verified_at FROM users WHERE role='admin' AND active=1 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
   account_3: "SELECT * FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE",
@@ -50,7 +48,24 @@ export const statements = {
   appointment_4:
     "SELECT id FROM slots WHERE professional_id=? AND starts_at<? AND ends_at>?",
   appointment_5:
-    "SELECT a.*,s.starts_at,s.ends_at,s.modality,s.location,s.professional_id,p.name AS professional_name,t.name AS student_name FROM appointments a JOIN slots s ON s.id=a.slot_id JOIN users p ON p.id=s.professional_id JOIN users t ON t.id=a.student_id WHERE a.student_id=? OR s.professional_id=? ORDER BY s.starts_at DESC",
+    "SELECT a.*,s.starts_at,s.ends_at,s.modality,s.location,s.professional_id,p.name AS professional_name,t.name AS student_name FROM appointments a JOIN slots s ON s.id=a.slot_id JOIN users p ON p.id=s.professional_id JOIN users t ON t.id=a.student_id WHERE (a.student_id=? OR s.professional_id=?) ORDER BY s.starts_at DESC LIMIT 25",
+  appointment_5_count:
+    `SELECT COUNT(*) AS total FROM appointments a JOIN slots s ON s.id=a.slot_id
+      JOIN users p ON p.id=s.professional_id JOIN users t ON t.id=a.student_id
+     WHERE (a.student_id=? OR s.professional_id=?)
+       AND (?='' OR a.status=?)
+       AND (?='' OR a.motive LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!' OR t.name LIKE ? ESCAPE '!')`,
+  appointment_5_page:
+    `SELECT a.*,s.starts_at,s.ends_at,s.modality,s.location,s.professional_id,
+            p.name AS professional_name,t.name AS student_name
+       FROM appointments a JOIN slots s ON s.id=a.slot_id
+       JOIN users p ON p.id=s.professional_id JOIN users t ON t.id=a.student_id
+      WHERE (a.student_id=? OR s.professional_id=?)
+        AND (?='' OR a.status=?)
+        AND (?='' OR a.motive LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!' OR t.name LIKE ? ESCAPE '!')
+      ORDER BY CASE WHEN a.status='confirmed' AND s.starts_at>=UTC_TIMESTAMP() THEN 0 ELSE 1 END,
+               CASE WHEN a.status='confirmed' AND s.starts_at>=UTC_TIMESTAMP() THEN s.starts_at END ASC,
+               s.starts_at DESC,a.id DESC LIMIT ? OFFSET ?`,
   appointment_6: "SELECT id FROM users WHERE id=? FOR UPDATE",
   appointment_7:
     `SELECT s.* FROM slots s JOIN users u ON u.id=s.professional_id WHERE s.id=? AND s.starts_at>UTC_TIMESTAMP() AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional} FOR UPDATE`,
@@ -62,6 +77,17 @@ export const statements = {
     "SELECT a.*,s.professional_id,s.starts_at FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.id=? FOR UPDATE",
   appointment_11:
     "SELECT DISTINCT t.id,t.name,t.email FROM users t JOIN appointments a ON a.student_id=t.id JOIN slots s ON s.id=a.slot_id WHERE s.professional_id=? AND a.status<>'cancelled'",
+  appointment_patients_count:
+    `SELECT COUNT(DISTINCT t.id) AS total FROM users t
+       JOIN appointments a ON a.student_id=t.id JOIN slots s ON s.id=a.slot_id
+      WHERE s.professional_id=? AND a.status<>'cancelled'
+        AND (?='' OR t.name LIKE ? ESCAPE '!' OR t.email LIKE ? ESCAPE '!')`,
+  appointment_patients_page:
+    `SELECT DISTINCT t.id,t.name,t.email FROM users t
+       JOIN appointments a ON a.student_id=t.id JOIN slots s ON s.id=a.slot_id
+      WHERE s.professional_id=? AND a.status<>'cancelled'
+        AND (?='' OR t.name LIKE ? ESCAPE '!' OR t.email LIKE ? ESCAPE '!')
+      ORDER BY t.name,t.id LIMIT ? OFFSET ?`,
   appointment_12:
     "SELECT a.id,a.status FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.id=? AND s.professional_id=?",
   appointment_13:
@@ -71,13 +97,29 @@ export const statements = {
   community_1:
     "SELECT id FROM posts WHERE id=? AND (status='published' OR user_id=?)",
   community_2:
-    "SELECT p.id,p.category,p.body,p.status,p.created_at,(p.user_id=?) AS own,(SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS likes,EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked FROM posts p WHERE p.status='published' OR p.user_id=? ORDER BY p.created_at DESC LIMIT 200",
+    "SELECT p.id,p.category,p.body,p.status,p.created_at,(p.user_id=?) AS own,(SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS likes,EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked FROM posts p WHERE p.status='published' OR p.user_id=? ORDER BY p.created_at DESC LIMIT 25",
+  community_posts_count:
+    `SELECT COUNT(*) AS total FROM posts p
+      WHERE (p.status='published' OR p.user_id=?)
+        AND (?='' OR p.status=?)
+        AND (?='' OR p.category=?)
+        AND (?='' OR p.category LIKE ? ESCAPE '!' OR p.body LIKE ? ESCAPE '!')`,
+  community_posts_page:
+    `SELECT p.id,p.category,p.body,p.status,p.created_at,(p.user_id=?) AS own,
+            (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS likes,
+            EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked
+       FROM posts p
+      WHERE (p.status='published' OR p.user_id=?)
+        AND (?='' OR p.status=?)
+        AND (?='' OR p.category=?)
+        AND (?='' OR p.category LIKE ? ESCAPE '!' OR p.body LIKE ? ESCAPE '!')
+      ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?`,
   community_19:
     "SELECT id,category,body,created_at FROM posts WHERE status='published' ORDER BY created_at DESC LIMIT 6",
   community_3: "INSERT IGNORE INTO likes (user_id,post_id) VALUES (?,?)",
   community_4: "DELETE FROM likes WHERE user_id=? AND post_id=?",
   community_5:
-    "SELECT id,body,status,created_at FROM comments WHERE post_id=? AND (status='published' OR user_id=?) ORDER BY created_at",
+    "SELECT id,body,status,created_at FROM comments WHERE post_id=? AND (status='published' OR user_id=?) ORDER BY created_at LIMIT 100",
   community_6:
     "SELECT id,body,category,status FROM posts WHERE status='pending'",
   community_7:
@@ -87,6 +129,27 @@ export const statements = {
   community_9: "SELECT * FROM reports WHERE id=? FOR UPDATE",
   community_10:
     "SELECT c.*,EXISTS(SELECT 1 FROM favorites f WHERE f.content_id=c.id AND f.user_id=?) AS favorite FROM content c WHERE c.published=1 OR c.created_by=? ORDER BY c.created_at DESC",
+  community_content_count:
+    `SELECT COUNT(*) AS total FROM content c
+      WHERE (c.published=1 OR c.created_by=?)
+        AND (?='' OR c.kind=?)
+        AND (?='' OR c.category=?)
+        AND (?=0 OR EXISTS (SELECT 1 FROM favorites f WHERE f.content_id=c.id AND f.user_id=?))
+        AND (?='' OR c.title LIKE ? ESCAPE '!' OR c.category LIKE ? ESCAPE '!' OR c.body LIKE ? ESCAPE '!')`,
+  community_content_page:
+    `SELECT c.*,EXISTS(SELECT 1 FROM favorites f WHERE f.content_id=c.id AND f.user_id=?) AS favorite
+       FROM content c
+      WHERE (c.published=1 OR c.created_by=?)
+        AND (?='' OR c.kind=?)
+        AND (?='' OR c.category=?)
+        AND (?=0 OR EXISTS (SELECT 1 FROM favorites f WHERE f.content_id=c.id AND f.user_id=?))
+        AND (?='' OR c.title LIKE ? ESCAPE '!' OR c.category LIKE ? ESCAPE '!' OR c.body LIKE ? ESCAPE '!')
+      ORDER BY CASE WHEN c.kind='story' AND c.url<>'' THEN 0 ELSE 1 END,c.created_at DESC,c.id DESC
+      LIMIT ? OFFSET ?`,
+  community_content_categories:
+    `SELECT DISTINCT c.category FROM content c
+      WHERE (c.published=1 OR c.created_by=?) AND (?='' OR c.kind=?)
+      ORDER BY c.category`,
   community_11: "SELECT created_by FROM content WHERE id=?",
   community_12: "SELECT id FROM content WHERE id=? AND published=1",
   community_13:
@@ -106,7 +169,17 @@ export const statements = {
   wellbeing_3:
     "SELECT id,answers,created_at FROM questionnaires WHERE user_id=? AND version_id IS NULL ORDER BY created_at DESC",
   wellbeing_4:
-    "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
+    "SELECT id,message,is_read,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 25",
+  wellbeing_notifications_count:
+    `SELECT COUNT(*) AS total FROM notifications
+      WHERE user_id=? AND (?='' OR is_read=?)
+        AND (?='' OR message LIKE ? ESCAPE '!')`,
+  wellbeing_notifications_page:
+    `SELECT id,message,is_read,created_at FROM notifications
+      WHERE user_id=? AND (?='' OR is_read=?)
+        AND (?='' OR message LIKE ? ESCAPE '!')
+      ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`,
+  wellbeing_unread_count: "SELECT COUNT(*) AS total FROM notifications WHERE user_id=? AND is_read=0",
   wellbeing_5: "UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?",
   auth_1: "SELECT u.*,p.photo IS NOT NULL AS has_photo FROM users u LEFT JOIN account_profiles p ON p.user_id=u.id WHERE u.email=? AND u.deleted_at IS NULL",
   auth_2:

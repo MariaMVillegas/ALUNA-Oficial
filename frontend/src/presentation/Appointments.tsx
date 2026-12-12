@@ -6,7 +6,7 @@ import { useLoad, useAction } from "../application/hooks";
 import { dateLabel, type DirectoryProfessional, type Role, type Row } from "../domain/models";
 import { dayInLima, formatDate, formatTime, parseDateTime } from "../i18n/formats";
 import { normalizeSearch } from "../application/search";
-import { Panel, Field, Feedback, Empty, Confirm, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Confirm, Pagination, StatusBadge } from "./ui";
 import { ProfessionalDirectory, ProfessionalProfile, Portrait } from "./ProfessionalDirectory";
 import "./student-appointments.css";
 
@@ -319,8 +319,15 @@ export function Appointments({
   role: Role;
   care?: boolean;
 }) {
-  const list = useLoad(() => dataService.list("appointments")),
-    slots = useLoad(() => dataService.list("slots"));
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const list = useLoad(
+    () => dataService.appointmentsPage({ page, pageSize: 25, q: search, status }),
+    [page, search, status],
+  );
+  const slots = useLoad(() => dataService.list("slots"));
   const action = useAction();
   const [cancel, setCancel] = useState<Row | null>(null),
     [selected, setSelected] = useState<string | null>(null);
@@ -328,6 +335,17 @@ export function Appointments({
   const [viewingProfile, setViewingProfile] = useState(false);
   const tabRegion = useRef<HTMLDivElement>(null);
   const isStudent = role === "student" && !care;
+  const rows = list.data?.items ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (list.data && page > list.data.pages) setPage(list.data.page);
+  }, [list.data, page]);
   const tabButtons = () => Array.from(tabRegion.current?.querySelector('[role="tablist"]')
     ?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
   useEffect(() => {
@@ -342,7 +360,7 @@ export function Appointments({
       buttons[index]?.focus();
     });
   }
-  const upcoming = isStudent ? (list.data ?? [])
+  const upcoming = isStudent ? rows
     .filter((item) => item.status === "confirmed" && parseDateTime(item.starts_at).getTime() >= Date.now())
     .sort((a, b) => parseDateTime(a.starts_at).getTime() - parseDateTime(b.starts_at).getTime()) : [];
   const [next, ...others] = upcoming;
@@ -369,6 +387,19 @@ export function Appointments({
         </div>
       </header>}
       <Feedback state={action} />
+      <div className="live-actions">
+        <Field label="Buscar cita">
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </Field>
+        <Field label="Estado de cita">
+          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <option value="">Todos</option>
+            <option value="confirmed">Confirmadas</option>
+            <option value="cancelled">Canceladas</option>
+            <option value="completed">Completadas</option>
+          </select>
+        </Field>
+      </div>
       {isStudent ? <div className="student-appointment-tabs" data-profile-open={viewingProfile} ref={tabRegion} onKeyDownCapture={(event) => {
         if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
         const buttons = tabButtons();
@@ -409,14 +440,16 @@ export function Appointments({
               </ul>}
             </div>
           </details>
+          {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
           <button type="button" className="aluna-button-primary student-appointment-refresh" onClick={refresh}>Actualizar</button>
           </div>
           </TabItem>
           <TabItem title="Historial" icon={History}>
           <Panel title="Historial de citas" className="student-appointment-stack">
           <Feedback state={list} />
-          <Empty items={list.data} message="Todavía no tienes citas registradas." />
-          {list.data?.map((item) => renderStudentCard(item))}
+          <Empty items={rows} message="Todavía no tienes citas registradas." />
+          {rows.map((item) => renderStudentCard(item))}
+          {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
           <button type="button" onClick={refresh}>Actualizar</button>
           </Panel>
           </TabItem>
@@ -468,8 +501,8 @@ export function Appointments({
             <button className="aluna-button-primary" disabled={action.busy}>Publicar horario</button>
           </form>
         )}
-        <Empty items={list.data} message="Todavía no tienes citas registradas." />
-        {list.data?.map((a) => (
+        <Empty items={rows} message="Todavía no tienes citas registradas." />
+        {rows.map((a) => (
           <article className="live-row appointment-item" key={a.id}>
             <div className="appointment-item-heading"><span className="aluna-icon-tile"><CalendarDays size={19} aria-hidden="true" /></span><strong translate="no">
               {role === "student" ? a.professional_name : a.student_name}
@@ -509,6 +542,7 @@ export function Appointments({
         >
           Actualizar
         </button>
+        {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
         {!care && role === "professional" && (
           <details>
             <summary>Horarios libres publicados</summary>
@@ -581,17 +615,38 @@ function Notes({ id, close }: { id: string; close: () => void }) {
   );
 }
 export function Patients() {
-  const data = useLoad(() => dataService.list("patients"));
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const data = useLoad(
+    () => dataService.patientsPage({ page, pageSize: 25, q: search }),
+    [page, search],
+  );
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (data.data && page > data.data.pages) setPage(data.data.page);
+  }, [data.data, page]);
+  const rows = data.data?.items ?? [];
   return (
     <Panel title="Mis pacientes">
       <Feedback state={data} />
-      <Empty items={data.data} />
-      {data.data?.map((u) => (
+      <Field label="Buscar paciente">
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </Field>
+      <Empty items={rows} />
+      {rows.map((u) => (
         <div className="live-row" key={u.id}>
           <strong>{u.name}</strong>
           <span>{u.email}</span>
         </div>
       ))}
+      {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
     </Panel>
   );
 }

@@ -22,7 +22,9 @@ const metricLabels: Record<string, string> = {
 };
 
 function Upcoming({ role, navigate, count }: { role: "student" | "professional"; navigate: Navigate; count?: number }) {
-  const appointments = useLoad(() => dataService.list("appointments"));
+  const appointments = useLoad(async () =>
+    (await dataService.appointmentsPage({ page: 1, pageSize: 5, q: "", status: "confirmed" })).items,
+  );
   const upcoming = appointments.data
     ?.filter((item) => item.status === "confirmed" && parseDateTime(item.starts_at).getTime() >= Date.now())
     .sort((a, b) => parseDateTime(a.starts_at).getTime() - parseDateTime(b.starts_at).getTime());
@@ -51,7 +53,9 @@ function Upcoming({ role, navigate, count }: { role: "student" | "professional";
 function StudentOverview({ navigate }: { navigate: Navigate }) {
   const moods = useLoad(() => dataService.list("moods"));
   const completions = useLoad(() => dataService.list("activities"));
-  const catalog = useLoad(() => dataService.list("content"));
+  const catalog = useLoad(async () =>
+    (await dataService.contentPage({ page: 1, pageSize: 12, q: "", kind: "resource" })).items,
+  );
   const latest = moods.data?.[0];
   const activitiesToday = completions.data?.filter((item) => item.day === dayInLima(new Date()));
   const nextActivity = activitiesToday && activities.find((activity) => !activitiesToday.some((item) => item.activity === activity));

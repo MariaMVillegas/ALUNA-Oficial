@@ -3,6 +3,15 @@ import { transaction } from "../infrastructure/database.js";
 import { ensure } from "../domain/errors.js";
 import * as s from "../domain/schemas.js";
 import { z } from "zod";
+const pageFields = {
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  q: z.string().trim().max(120).default(""),
+};
+const pageResult = (items, page, pageSize, total) => ({
+  items, page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)),
+});
+const searchPattern = (q) => q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
 async function visible(u, id) {
   s.uuid.parse(id);
   const [p] = await repo.execute("community_1", [id, u.id]);
@@ -10,7 +19,26 @@ async function visible(u, id) {
 }
 export const community = {
   publicPosts: () => repo.execute("community_19"),
-  posts: (u) => repo.execute("community_2", [u.id, u.id, u.id]),
+  async posts(u, input = {}) {
+    const query = z.object({
+      ...pageFields,
+      status: z.enum(["", "published", "pending", "hidden"]).default(""),
+      category: z.string().trim().max(60).default(""),
+    }).parse(input);
+    const pattern = searchPattern(query.q);
+    const params = [
+      u.id, query.status, query.status, query.category, query.category,
+      pattern, pattern, pattern,
+    ];
+    const [count] = await repo.execute("community_posts_count", params);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / query.pageSize));
+    const page = Math.min(query.page, pages);
+    const items = await repo.execute("community_posts_page", [
+      u.id, u.id, ...params, query.pageSize, (page - 1) * query.pageSize,
+    ]);
+    return pageResult(items, page, query.pageSize, total);
+  },
   post: (u, input) =>
     repo.create("posts", { user_id: u.id, ...s.post.parse(input) }),
   async like(u, id) {
@@ -21,13 +49,27 @@ export const community = {
     s.uuid.parse(id);
     await repo.execute("community_4", [u.id, id]);
   },
-  async comments(u, id, input) {
+  async comments(u, id, input, queryInput = {}) {
     await visible(u, id);
     if (input) {
       const body = z.string().trim().min(1).max(2000).parse(input.body);
       return repo.create("comments", { post_id: id, user_id: u.id, body });
     }
-    return repo.execute("community_5", [id, u.id]);
+    const query = z.object(pageFields).parse(queryInput);
+    const [count] = await repo.query(
+      "SELECT COUNT(*) AS total FROM comments WHERE post_id=? AND (status='published' OR user_id=?)",
+      [id, u.id],
+    );
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / query.pageSize));
+    const page = Math.min(query.page, pages);
+    const items = await repo.query(
+      `SELECT id,body,status,created_at FROM comments
+        WHERE post_id=? AND (status='published' OR user_id=?)
+        ORDER BY created_at,id LIMIT ? OFFSET ?`,
+      [id, u.id, query.pageSize, (page - 1) * query.pageSize],
+    );
+    return pageResult(items, page, query.pageSize, total);
   },
   async report(u, id, input) {
     await visible(u, id);
@@ -64,7 +106,44 @@ export const community = {
       await repo.audit(u.id, "moderation." + d.status, d.id, db);
     });
   },
-  content: (u) => repo.execute("community_10", [u.id, u.id]),
+  async content(u, input) {
+    if (!input || Object.keys(input).length === 0)
+      return repo.execute("community_10", [u.id, u.id]);
+
+    const query = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(24),
+      q: z.string().trim().max(120).default(""),
+      kind: z.enum(["", "story", "resource"]).default(""),
+      category: z.string().trim().max(80).default(""),
+      favorite: z.enum(["true", "false"]).default("false"),
+    }).parse(input);
+    const pattern = query.q ? `%${query.q.replace(/[!%_]/g, "!$&")}%` : "";
+    const favorite = query.favorite === "true" ? 1 : 0;
+    const filterParams = [
+      u.id, query.kind, query.kind, query.category, query.category,
+      favorite, u.id, pattern, pattern, pattern, pattern,
+    ];
+    const [count] = await repo.execute("community_content_count", filterParams);
+    const total = Number(count.total);
+    const pages = Math.max(1, Math.ceil(total / query.pageSize));
+    const page = Math.min(query.page, pages);
+    const offset = (page - 1) * query.pageSize;
+    const items = await repo.execute("community_content_page", [
+      u.id, u.id, ...filterParams.slice(1), query.pageSize, offset,
+    ]);
+    const categories = await repo.execute("community_content_categories", [
+      u.id, query.kind, query.kind,
+    ]);
+    return {
+      items,
+      categories: categories.map((row) => row.category),
+      page,
+      pageSize: query.pageSize,
+      total,
+      pages,
+    };
+  },
   async saveContent(u, id, input) {
     const d = s.content.parse(input);
     if (id) {

@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { feedbackPreferences, saveFeedbackPreferences } from "../application/feedback";
 import { authService, dataService } from "../application/services";
 import { useLoad, useAction } from "../application/hooks";
 import { dateLabel } from "../domain/models";
-import { Panel, Field, Feedback, Empty, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Pagination, StatusBadge } from "./ui";
 import { MyAccountPage } from "./MyAccount";
 
 function FeedbackSettings() {
@@ -26,14 +26,44 @@ export function Profile() {
   return <MyAccountPage preferences={<FeedbackSettings />} />;
 }
 export function Notifications() {
-  const data = useLoad(() => dataService.list("notifications")),
-    action = useAction();
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const data = useLoad(
+    () => dataService.notificationPage({ page, pageSize: 25, q: search, status }),
+    [page, search, status],
+  );
+  const action = useAction();
+  const rows = data.data?.items ?? [];
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => {
+    if (data.data && page > data.data.pages) setPage(data.data.page);
+  }, [data.data, page]);
   return (
     <Panel title="Notificaciones">
       <Feedback state={data} />
       <Feedback state={action} />
-      <Empty items={data.data} />
-      {data.data?.map((n) => (
+      <div className="live-actions">
+        <Field label="Buscar notificación">
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </Field>
+        <Field label="Estado">
+          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <option value="">Todas</option>
+            <option value="unread">Sin leer</option>
+            <option value="read">Leídas</option>
+          </select>
+        </Field>
+      </div>
+      <Empty items={rows} />
+      {rows.map((n) => (
         <article className="live-row notification-row" key={n.id}>
           <span className="aluna-icon-tile"><Bell size={18} aria-hidden="true" /></span>
           <div><p>{n.message}</p><small>{dateLabel(n.created_at)}</small>
@@ -54,6 +84,7 @@ export function Notifications() {
           )}
         </article>
       ))}
+      {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
       <button onClick={() => data.reload({ feedback: true })}>Actualizar</button>
     </Panel>
   );

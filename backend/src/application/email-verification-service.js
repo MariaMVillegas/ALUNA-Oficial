@@ -38,6 +38,15 @@ const codeHash = (id, code) => createHmac("sha256", secret()).update(`${id}:${co
 const adminLinkToken = id => createHmac("sha256", secret()).update(`admin-activation:${id}`).digest("hex");
 const byId = async (id, db) => (await repo.execute("account_3", [id], db))[0];
 
+export function managedVerificationEligible(user) {
+  if (!user || user.email_verified_at) return false;
+  return Boolean(
+    (user.role === "professional" && user.onboarding === "invited" && !user.active) ||
+    (user.role === "student" && user.onboarding === "email" && user.active) ||
+    (user.role === "admin" && user.onboarding !== "invited" && user.active),
+  );
+}
+
 async function byToken(raw, db) {
   const hash = digest(raw);
   const [candidate] = await repo.execute("verification_owner", [hash], db);
@@ -120,8 +129,7 @@ export const emailVerification = {
     return deliver(await transaction(async db => {
       const user = await byId(id, db);
       ensure(user && !user.email_verified_at && (managed
-        ? (user.role === "professional" && user.onboarding === "invited" && !user.active) ||
-          (user.role === "admin" && user.active && user.onboarding !== "invited")
+        ? managedVerificationEligible(user)
         : user.active && user.onboarding !== "invited" && await verifyPassword(password, user.password_hash)),
       409, "Esta cuenta no está pendiente de verificación.");
       // Un inicio de sesión válido reanuda el último envío, sin duplicar correos.
