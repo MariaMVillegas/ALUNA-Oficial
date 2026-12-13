@@ -238,16 +238,6 @@ img.avatar { object-fit: cover; }
   font-weight: 700;
 }
 .pwa-status[hidden] { display: none; }
-.pwa-status button {
-  flex: none;
-  min-height: 44px;
-  border: 1px solid var(--color-primary-deep);
-  border-radius: .6rem;
-  background: var(--color-primary-deep);
-  color: var(--color-surface);
-  padding: .5rem .75rem;
-  font-weight: 800;
-}
 .pwa-status :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
 .aluna-skeleton-screen { display: grid; gap: var(--aluna-space-2); width: 100%; }
 .aluna-skeleton-screen[aria-hidden="true"] { pointer-events: none; }
@@ -1031,7 +1021,6 @@ body:has(.aluna-accessibility-toggle) .sidebar.open {
   .skeleton-library { grid-template-columns: minmax(0, 1fr); }
   .skeleton-card { min-height: 13rem; }
   .pwa-status { align-items: stretch; flex-direction: column; }
-  .pwa-status button { width: 100%; }
 }
 
 @media (min-width: 48rem) {

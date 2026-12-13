@@ -2,7 +2,6 @@ export {};
 
 const status = document.querySelector<HTMLElement>("#pwa-status");
 const message = status?.querySelector<HTMLElement>("[data-pwa-message]");
-const updateButton = document.querySelector<HTMLButtonElement>("#pwa-update");
 const installButton = document.querySelector<HTMLButtonElement>("#pwa-install");
 const installNotice = document.querySelector<HTMLElement>("#pwa-install-notice");
 const installNoticeMessage = installNotice?.querySelector<HTMLElement>("[data-pwa-install-notice]");
@@ -16,11 +15,10 @@ type InstallPromptEvent = Event & {
 let deferredInstallPrompt: InstallPromptEvent | undefined;
 let installNoticeTimer = 0;
 
-function showStatus(text: string, offerUpdate = false) {
+function showStatus(text: string) {
   if (!status || !message) return;
   message.textContent = text;
   status.hidden = !text;
-  if (updateButton) updateButton.hidden = !offerUpdate;
 }
 
 function refreshPublicCache() {
@@ -75,7 +73,6 @@ if (installButton) {
       await prompt.userChoice;
     } catch (error) {
       console.error("No se pudo iniciar la instalación de ALUNA.", error);
-      showInstallNotice("No se pudo abrir la instalación. Prueba desde el menú del navegador.");
     }
   });
   installButton.addEventListener("blur", () => installButton.classList.remove("pwa-install--interacting"));
@@ -133,49 +130,8 @@ if (navigator.onLine === false) {
 }
 
 if (window.isSecureContext && "serviceWorker" in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  let reloadingForUpdate = false;
-  let registration: ServiceWorkerRegistration | undefined;
-
-  const offerWaitingUpdate = () => {
-    if (!registration?.waiting) return;
-    showStatus("Hay una actualización de ALUNA lista para instalar.", true);
-  };
-
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || reloadingForUpdate) return;
-    reloadingForUpdate = true;
-    window.location.reload();
-  });
-
-  updateButton?.addEventListener("click", () => {
-    registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
-  });
-
-  const watchWorker = (activeRegistration: ServiceWorkerRegistration, worker: ServiceWorker | null) => {
-    worker?.addEventListener("statechange", () => {
-      if (worker.state === "installed") offerWaitingUpdate();
-      if (worker.state === "redundant" && !activeRegistration.active) {
-        showStatus("No se pudo preparar el acceso sin conexión en este navegador.");
-      }
-    });
-  };
-
   navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
-    .then((activeRegistration) => {
-      registration = activeRegistration;
-      offerWaitingUpdate();
-      watchWorker(activeRegistration, activeRegistration.installing);
-      activeRegistration.addEventListener("updatefound", () => {
-        watchWorker(activeRegistration, activeRegistration.installing);
-      });
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && navigator.onLine) {
-          void activeRegistration.update().catch((error: unknown) => {
-            console.error("No se pudo comprobar si hay una actualización de ALUNA.", error);
-          });
-        }
-      });
+    .then(() => {
       if (navigator.onLine) refreshPublicCache();
     })
     .catch((error: unknown) => {

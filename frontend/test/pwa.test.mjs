@@ -91,3 +91,20 @@ test("la capa offline explica que no se persisten ni sincronizan datos privados"
   assert.match(workerSource, /REFRESH_PUBLIC_CACHE/);
   assert.doesNotMatch(workerSource, /\/api\/|\/moods|\/evaluations/);
 });
+
+test("las actualizaciones esperan al ciclo seguro y no fuerzan recargas", async () => {
+  const layout = await readFile(new URL("../src/layouts/Layout.astro", import.meta.url), "utf8");
+  const client = await readFile(new URL("../src/scripts/pwa-client.ts", import.meta.url), "utf8");
+  const workerSource = await readFile(new URL("sw.js", publicRoot), "utf8");
+  const installButton = await readFile(new URL("../src/components/PwaInstallButton.astro", import.meta.url), "utf8");
+
+  assert.doesNotMatch(layout, /pwa-update|Actualizar ALUNA|Hay una actualización de ALUNA lista para instalar/);
+  assert.doesNotMatch(client, /location\.reload|SKIP_WAITING|registration\.update\(\)|offerWaitingUpdate/);
+  assert.match(client, /serviceWorker\.register\("\/sw\.js"/);
+  assert.match(workerSource, /self\.clients\.claim\(\)/);
+  assert.doesNotMatch(workerSource, /SKIP_WAITING|self\.skipWaiting\(\)/);
+  assert.match(installButton, /width: 40px;\s+height: 40px;/);
+  assert.match(client, /if \(!deferredInstallPrompt\) \{\s*showInstallNotice\(/);
+  assert.match(client, /window\.addEventListener\("appinstalled"/);
+  assert.match(client, /window\.addEventListener\("beforeinstallprompt"/);
+});
