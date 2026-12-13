@@ -8,7 +8,7 @@ import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { SpecialistTest } from "./SpecialistTest";
 import { useLoad } from "../application/hooks";
-import { Feedback, SkeletonScreen } from "./ui";
+import { Feedback } from "./ui";
 import type { SearchRequest } from "../application/search";
 import {
   emitFeedback,
@@ -67,7 +67,6 @@ import {
 } from "lucide-react";
 
 type PublicView = "landing" | "login" | "register" | "recover";
-type UiState = "ideal" | "empty" | "loading" | "error" | "partial";
 type Dialog = "privacy" | "terms" | null;
 function InteractionShell({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -239,66 +238,6 @@ function Title({
 function MiniTitle({ children }: { children: ReactNode }) {
   return <h3 className="font-title text-lg font-bold">{children}</h3>;
 }
-function UiStateBoundary({
-  children,
-  state,
-  label,
-  onReset,
-}: {
-  children: ReactNode;
-  state: UiState;
-  label: string;
-  onReset: () => void;
-}) {
-  if (state === "ideal") return <>{children}</>;
-
-  const message: Record<Exclude<UiState, "ideal">, string> = {
-    empty: "No hay registros disponibles en esta sección.",
-    loading: "La información se está cargando.",
-    error: "No se pudo cargar la información de esta sección.",
-    partial: "Parte de la información está disponible; se conserva lo que ya se muestra.",
-  };
-  return (
-    <section
-      className={`ui-state-preview ui-state-${state}`}
-      aria-label={`${label}: estado simulado`}
-      aria-busy={state === "loading"}
-      data-ui-state={state}
-    >
-      <p role={state === "error" ? "alert" : "status"}>
-        <strong>Simulación local de estado.</strong> {message[state]} No se han creado datos ni enviado solicitudes de prueba.
-      </p>
-      {state === "loading" && <SkeletonScreen variant="dashboard" />}
-      {state === "partial" && children}
-      <button type="button" className="aluna-button-primary" onClick={onReset}>
-        Volver al estado real
-      </button>
-    </section>
-  );
-}
-
-function StateSimulator({
-  value,
-  onChange,
-}: {
-  value: UiState;
-  onChange: (value: UiState) => void;
-}) {
-  if (!import.meta.env.DEV) return null;
-  return (
-    <label className="state-switcher floating">
-      <span className="state-switcher-label">Simular estado</span>
-      <select aria-label="Simular estado" value={value} onChange={(event) => onChange(event.target.value as UiState)}>
-        <option value="ideal">Ideal</option>
-        <option value="empty">Vacío</option>
-        <option value="loading">Carga</option>
-        <option value="error">Error</option>
-        <option value="partial">Parcial</option>
-      </select>
-    </label>
-  );
-}
-
 const scrollToSection = (id: string) =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
@@ -950,8 +889,6 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 function Workspace({
   role,
   profileVersion,
-  uiState,
-  onResetUiState,
   logout,
   search,
   onVisitLanding,
@@ -959,8 +896,6 @@ function Workspace({
 }: {
   role: Role;
   profileVersion: number;
-  uiState: UiState;
-  onResetUiState: () => void;
   logout: () => void;
   search: ReactNode;
   onVisitLanding: () => void;
@@ -1190,13 +1125,11 @@ function Workspace({
           <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={onVisitLanding}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
-          <UiStateBoundary state={uiState} label={page} onReset={onResetUiState}>
-            {page === "Búsqueda" ? (
-              <SearchResults query={query} />
-            ) : (
-              <RolePage role={role} page={page} navigate={go} />
-            )}
-          </UiStateBoundary>
+          {page === "Búsqueda" ? (
+            <SearchResults query={query} />
+          ) : (
+            <RolePage role={role} page={page} navigate={go} />
+          )}
         </main>
       </div>
     </div>
@@ -1209,8 +1142,6 @@ export default function App({ children }: { children?: ReactNode }) {
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
   const returnPosition = useRef<{ scroll: number; source: HTMLElement | null }>({ scroll: 0, source: null });
-  const [simulatedState, setSimulatedState] = useState<UiState>("ideal");
-  const uiState: UiState = import.meta.env.DEV ? simulatedState : "ideal";
   const [ready, setReady] = useState(false);
   const [reset, setReset] = useState<string | null>(null);
   const [activation, setActivation] = useState<string | null>(null);
@@ -1273,8 +1204,6 @@ export default function App({ children }: { children?: ReactNode }) {
         <Workspace
           role={role}
           profileVersion={profileVersion}
-          uiState={uiState}
-          onResetUiState={() => setSimulatedState("ideal")}
           search={children}
           initialQuestionnaireRequest={initialQuestionnaireRequest}
           onVisitLanding={() => {
@@ -1311,7 +1240,7 @@ export default function App({ children }: { children?: ReactNode }) {
       if (view === "landing") requestInitialQuestionnaire(0);
       setPublicView(view);
     }} enter={setRole} />;
-  }, [publicView, role, uiState, profileVersion, children, visitingLanding, initialQuestionnaireRequest, startupError, startupRetryable, retrySession]);
+  }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, startupError, startupRetryable, retrySession]);
 
   if (reset)
     return (
@@ -1344,7 +1273,6 @@ export default function App({ children }: { children?: ReactNode }) {
   if (role)
     return (
       <InteractionShell>
-        <StateSimulator value={simulatedState} onChange={setSimulatedState} />
         {!ready && <SessionCheckingStatus />}
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         {sessionError && <p role="alert">{sessionError}</p>}
@@ -1362,23 +1290,11 @@ export default function App({ children }: { children?: ReactNode }) {
       </InteractionShell>
     );
 
-  const publicLabel =
-    publicView === "landing"
-      ? "Página principal"
-      : publicView === "login"
-        ? "Inicio de sesión"
-        : publicView === "register"
-          ? "Registro"
-          : "Recuperación de contraseña";
-
   return (
     <InteractionShell>
-      <StateSimulator value={simulatedState} onChange={setSimulatedState} />
       {!ready && <SessionCheckingStatus />}
       {startupError && publicView !== "landing" && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
-      <UiStateBoundary state={uiState} label={publicLabel} onReset={() => setSimulatedState("ideal")}>
-        {screen}
-      </UiStateBoundary>
+      {screen}
     </InteractionShell>
   );
 }

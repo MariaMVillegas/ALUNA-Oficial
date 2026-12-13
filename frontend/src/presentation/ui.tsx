@@ -1,6 +1,27 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
+export type UiState = "ideal" | "empty" | "loading" | "error" | "partial";
+
+type FeedbackState = {
+  error?: string;
+  notice?: string;
+  loading?: boolean;
+  busy?: boolean;
+  data?: unknown;
+};
+
+export function resolveUiState(state: FeedbackState): UiState {
+  const waiting = !!state.loading || !!state.busy;
+  const hasData = Array.isArray(state.data)
+    ? state.data.length > 0
+    : state.data !== undefined && state.data !== null;
+  if (waiting) return "loading";
+  if (state.error) return hasData ? "partial" : "error";
+  if (Array.isArray(state.data) && state.data.length === 0) return "empty";
+  return "ideal";
+}
+
 export function Panel({
   title,
   children,
@@ -34,6 +55,7 @@ export function Feedback({
 }) {
   const [slow, setSlow] = useState(false);
   const waiting = !!state.loading || !!state.busy;
+  const uiState = resolveUiState(state);
   useEffect(() => {
     setSlow(false);
     if (!waiting) return;
@@ -48,7 +70,7 @@ export function Feedback({
   return (
     <>
       {(state.loading || state.busy) && (
-        <div className="aluna-loading" role="status" aria-live="polite" aria-busy={waiting}>
+        <div className="aluna-loading" role="status" aria-live="polite" aria-busy={waiting} data-ui-state={uiState}>
           <span>{state.loading ? "Cargando…" : "Procesando…"}</span>
           {state.loading && !hasData && <SkeletonScreen variant={skeleton} />}
           {waiting && slow && (
@@ -59,7 +81,7 @@ export function Feedback({
         </div>
       )}
       {state.error && (
-        <p className="live-error" role="alert">
+        <p className="live-error" role="alert" data-ui-state={uiState}>
           <CircleAlert size={18} aria-hidden="true" />
           <span>
             {partial && <strong>Se muestran los datos disponibles. </strong>}
