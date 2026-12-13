@@ -21,6 +21,43 @@ function refreshPublicCache() {
   navigator.serviceWorker?.controller?.postMessage({ type: "REFRESH_PUBLIC_CACHE" });
 }
 
+function isInstalled() {
+  return window.matchMedia("(display-mode: standalone)").matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+if (installButton) {
+  installButton.hidden = isInstalled();
+  installButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) {
+      showStatus("Abre el menú de tu navegador y elige «Instalar ALUNA» o «Añadir a pantalla de inicio».");
+      return;
+    }
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = undefined;
+      if (installButton) installButton.hidden = true;
+      showStatus(choice.outcome === "accepted" ? "ALUNA se está instalando." : "");
+    } catch (error) {
+      console.error("No se pudo iniciar la instalación de ALUNA.", error);
+      showStatus("No se pudo iniciar la instalación. Usa las opciones de instalación del navegador.");
+    }
+  });
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event as InstallPromptEvent;
+  if (installButton && !isInstalled()) installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = undefined;
+  if (installButton) installButton.hidden = true;
+  showStatus("ALUNA quedó instalada en este dispositivo.");
+});
+
 window.addEventListener("offline", () => {
   showStatus("Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
 });
@@ -70,33 +107,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
   updateButton?.addEventListener("click", () => {
     registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
-  });
-
-  installButton?.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) return;
-    try {
-      await deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = undefined;
-      if (installButton) installButton.hidden = true;
-      showStatus(choice.outcome === "accepted" ? "ALUNA se está instalando." : "");
-    } catch (error) {
-      console.error("No se pudo iniciar la instalación de ALUNA.", error);
-      showStatus("No se pudo iniciar la instalación. Usa las opciones de instalación del navegador.");
-    }
-  });
-
-  window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event as InstallPromptEvent;
-    showStatus("Instala ALUNA en este dispositivo para abrirla desde tu pantalla de inicio.");
-    if (installButton) installButton.hidden = false;
-  });
-
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = undefined;
-    if (installButton) installButton.hidden = true;
-    showStatus("ALUNA quedó instalada en este dispositivo.");
   });
 
   const watchWorker = (activeRegistration: ServiceWorkerRegistration, worker: ServiceWorker | null) => {

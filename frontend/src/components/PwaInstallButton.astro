@@ -1,0 +1,87 @@
+<button id="pwa-install" class="pwa-install" type="button" aria-label="Instalar ALUNA" data-tooltip="Instalar ALUNA" hidden>
+  <span class="pwa-install__circle" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none">
+      <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
+    </svg>
+  </span>
+</button>
+
+<style>
+  .pwa-install {
+    position: fixed;
+    z-index: 59;
+    right: max(16px, calc(env(safe-area-inset-right) + 16px));
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 16px));
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pwa-install[hidden] { display: none; }
+
+  .pwa-install__circle {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--color-primary-hover), var(--color-primary));
+    box-shadow: var(--aluna-shadow), 0 4px 12px rgb(112 87 245 / 22%);
+    transition: transform var(--aluna-ease), box-shadow var(--aluna-ease);
+  }
+
+  .pwa-install svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pwa-install::after {
+    position: absolute;
+    right: 50px;
+    bottom: 50%;
+    padding: .4rem .65rem;
+    transform: translateY(50%);
+    border: 1px solid var(--color-line);
+    border-radius: .5rem;
+    background: var(--color-surface);
+    box-shadow: var(--aluna-shadow);
+    color: var(--color-ink);
+    content: attr(data-tooltip);
+    font: 700 .8125rem/1.2 var(--font-sans, sans-serif);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--aluna-ease);
+  }
+
+  .pwa-install:hover .pwa-install__circle {
+    transform: translateY(-1px);
+    box-shadow: var(--aluna-feature-shadow);
+  }
+
+  .pwa-install:hover::after,
+  .pwa-install:focus-visible::after { opacity: 1; }
+
+  .pwa-install:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pwa-install__circle,
+    .pwa-install::after { transition: none; }
+  }
+</style>

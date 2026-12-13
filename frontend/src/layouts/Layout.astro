@@ -3,6 +3,7 @@ import "../styles/global.css";
 import "../styles/design-system.css";
 import "../styles/accessibility.css";
 import AccessibilityPanel from "../components/AccessibilityPanel.astro";
+import PwaInstallButton from "../components/PwaInstallButton.astro";
 const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
 ---
 <!doctype html>
@@ -23,6 +24,7 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
   <body class="min-h-screen antialiased">
     <a class="figma-bypass-link" href="#aluna-content">Saltar al contenido principal</a>
     <AccessibilityPanel />
+    <PwaInstallButton />
     <div id="aluna-content" tabindex="-1"><slot /></div>
     <p
       id="aluna-feedback-status"
@@ -35,7 +37,6 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
     ></p>
     <aside id="pwa-status" class="pwa-status" role="status" aria-live="polite" aria-atomic="true" hidden>
       <span data-pwa-message></span>
-      <button id="pwa-install" type="button" hidden>Instalar ALUNA</button>
       <button id="pwa-update" type="button" hidden>Actualizar ALUNA</button>
     </aside>
     <script>
