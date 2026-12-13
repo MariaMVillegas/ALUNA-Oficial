@@ -198,15 +198,6 @@ function AccessibilityToggle() {
   );
 }
 
-function SessionCheckingStatus() {
-  return (
-    <p className="aluna-session-check" role="status" aria-live="polite">
-      <span className="aluna-session-spinner" aria-hidden="true" />
-      Comprobando si tienes una sesión activa…
-    </p>
-  );
-}
-
 function Title({
   children,
   eyebrow,
@@ -1142,7 +1133,6 @@ export default function App({ children }: { children?: ReactNode }) {
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
   const returnPosition = useRef<{ scroll: number; source: HTMLElement | null }>({ scroll: 0, source: null });
-  const [ready, setReady] = useState(false);
   const [reset, setReset] = useState<string | null>(null);
   const [activation, setActivation] = useState<string | null>(null);
   const [profileVersion, refreshProfile] = useState(0);
@@ -1174,9 +1164,6 @@ export default function App({ children }: { children?: ReactNode }) {
           setStartupError((error as Error).message);
           setStartupRetryable(error instanceof HttpError ? error.retryable : true);
         }
-      })
-      .finally(() => {
-        if (active) setReady(true);
       });
     const expired = () => {
       setRole(null);
@@ -1194,7 +1181,6 @@ export default function App({ children }: { children?: ReactNode }) {
     };
   }, [sessionAttempt]);
   const retrySession = () => {
-    setReady(false);
     setSessionAttempt((attempt) => attempt + 1);
   };
   const screen = useMemo(() => {
@@ -1245,7 +1231,6 @@ export default function App({ children }: { children?: ReactNode }) {
   if (reset)
     return (
       <InteractionShell>
-        {!ready && <SessionCheckingStatus />}
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         <ResetPassword
           token={reset}
@@ -1259,7 +1244,6 @@ export default function App({ children }: { children?: ReactNode }) {
     );
   if (activation) return (
     <InteractionShell>
-      {!ready && <SessionCheckingStatus />}
       {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <AuthFrame go={() => { setActivation(null); setPublicView("login"); }}
         register title="Activa tu cuenta">
@@ -1273,7 +1257,6 @@ export default function App({ children }: { children?: ReactNode }) {
   if (role)
     return (
       <InteractionShell>
-        {!ready && <SessionCheckingStatus />}
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         {sessionError && <p role="alert">{sessionError}</p>}
         {screen}
@@ -1292,7 +1275,6 @@ export default function App({ children }: { children?: ReactNode }) {
 
   return (
     <InteractionShell>
-      {!ready && <SessionCheckingStatus />}
       {startupError && publicView !== "landing" && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       {screen}
     </InteractionShell>

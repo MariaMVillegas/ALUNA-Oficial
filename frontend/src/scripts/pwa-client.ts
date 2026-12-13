@@ -1,7 +1,12 @@
+export {};
+
 const status = document.querySelector<HTMLElement>("#pwa-status");
 const message = status?.querySelector<HTMLElement>("[data-pwa-message]");
 const updateButton = document.querySelector<HTMLButtonElement>("#pwa-update");
 const installButton = document.querySelector<HTMLButtonElement>("#pwa-install");
+const installNotice = document.querySelector<HTMLElement>("#pwa-install-notice");
+const installNoticeMessage = installNotice?.querySelector<HTMLElement>("[data-pwa-install-notice]");
+const closeInstallNotice = installNotice?.querySelector<HTMLButtonElement>("button");
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -9,6 +14,7 @@ type InstallPromptEvent = Event & {
 };
 
 let deferredInstallPrompt: InstallPromptEvent | undefined;
+let installNoticeTimer = 0;
 
 function showStatus(text: string, offerUpdate = false) {
   if (!status || !message) return;
@@ -26,24 +32,54 @@ function isInstalled() {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
+function showInstallNotice(text: string) {
+  if (!installNotice || !installNoticeMessage) return;
+  window.clearTimeout(installNoticeTimer);
+  installNoticeMessage.textContent = text;
+  installNotice.hidden = false;
+  const statusBounds = status && !status.hidden ? status.getBoundingClientRect() : null;
+  installNotice.style.bottom = statusBounds && statusBounds.top < window.innerHeight - 68
+    ? `${window.innerHeight - statusBounds.top + 8}px`
+    : "";
+  installNoticeTimer = window.setTimeout(() => {
+    installNotice.hidden = true;
+  }, 5000);
+}
+
+function hideInstallNotice() {
+  window.clearTimeout(installNoticeTimer);
+  if (installNotice) {
+    installNotice.hidden = true;
+    installNotice.style.bottom = "";
+  }
+}
+
+closeInstallNotice?.addEventListener("click", hideInstallNotice);
+
 if (installButton) {
   installButton.hidden = isInstalled();
   installButton.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) {
-      showStatus("Abre el menú de tu navegador y elige «Instalar ALUNA» o «Añadir a pantalla de inicio».");
+    installButton.classList.add("pwa-install--interacting");
+    if (isInstalled()) {
+      installButton.hidden = true;
       return;
     }
+    if (!deferredInstallPrompt) {
+      showInstallNotice("Usa el menú del navegador y selecciona «Instalar» o «Añadir a pantalla de inicio».");
+      return;
+    }
+    const prompt = deferredInstallPrompt;
+    deferredInstallPrompt = undefined;
     try {
-      await deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = undefined;
-      if (installButton) installButton.hidden = true;
-      showStatus(choice.outcome === "accepted" ? "ALUNA se está instalando." : "");
+      await prompt.prompt();
+      await prompt.userChoice;
     } catch (error) {
       console.error("No se pudo iniciar la instalación de ALUNA.", error);
-      showStatus("No se pudo iniciar la instalación. Usa las opciones de instalación del navegador.");
+      showInstallNotice("No se pudo abrir la instalación. Prueba desde el menú del navegador.");
     }
   });
+  installButton.addEventListener("blur", () => installButton.classList.remove("pwa-install--interacting"));
+  installButton.addEventListener("pointerleave", () => installButton.classList.remove("pwa-install--interacting"));
 }
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -55,7 +91,14 @@ window.addEventListener("beforeinstallprompt", (event) => {
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = undefined;
   if (installButton) installButton.hidden = true;
-  showStatus("ALUNA quedó instalada en este dispositivo.");
+  hideInstallNotice();
+});
+
+const standaloneMode = window.matchMedia("(display-mode: standalone)");
+standaloneMode.addEventListener("change", () => {
+  if (!installButton) return;
+  installButton.hidden = isInstalled();
+  if (installButton.hidden) hideInstallNotice();
 });
 
 window.addEventListener("offline", () => {
@@ -89,7 +132,7 @@ if (navigator.onLine === false) {
   showStatus("Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
 }
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (window.isSecureContext && "serviceWorker" in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloadingForUpdate = false;
   let registration: ServiceWorkerRegistration | undefined;
@@ -140,6 +183,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       showStatus("No se pudo preparar el acceso sin conexión en este navegador.");
     });
 
-} else if (import.meta.env.PROD && !("serviceWorker" in navigator)) {
-  showStatus("Este navegador no permite preparar el modo sin conexión de ALUNA.");
+} else if (!window.isSecureContext || !("serviceWorker" in navigator)) {
+  console.warn("La instalación PWA requiere HTTPS y compatibilidad con Service Worker.");
 }

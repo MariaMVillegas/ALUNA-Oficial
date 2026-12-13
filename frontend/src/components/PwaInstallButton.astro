@@ -5,6 +5,10 @@
     </svg>
   </span>
 </button>
+<aside id="pwa-install-notice" class="pwa-install-notice" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <span data-pwa-install-notice></span>
+  <button type="button" aria-label="Cerrar aviso de instalación">×</button>
+</aside>
 
 <style>
   .pwa-install {
@@ -76,13 +80,50 @@
     box-shadow: var(--aluna-feature-shadow);
   }
 
-  .pwa-install:hover::after,
-  .pwa-install:focus-visible::after { opacity: 1; }
+  .pwa-install:hover:not(.pwa-install--interacting)::after,
+  .pwa-install:focus-visible:not(.pwa-install--interacting)::after { opacity: 1; }
 
   .pwa-install:focus-visible {
     outline: 3px solid var(--color-primary);
     outline-offset: 3px;
   }
+
+  .pwa-install-notice {
+    position: fixed;
+    z-index: 60;
+    right: max(16px, calc(env(safe-area-inset-right) + 16px));
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 68px));
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: min(280px, calc(100vw - 32px));
+    padding: .5rem .55rem .5rem .75rem;
+    border: 1px solid var(--color-line);
+    border-radius: .75rem;
+    background: var(--color-surface);
+    box-shadow: var(--aluna-shadow);
+    color: var(--color-ink);
+    font: 600 .8125rem/1.35 var(--font-sans, sans-serif);
+  }
+
+  .pwa-install-notice[hidden] { display: none; }
+  .pwa-install-notice span { flex: 1; }
+  .pwa-install-notice button {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    font-size: 1.25rem;
+  }
+  .pwa-install-notice button:hover { background: var(--color-page); color: var(--color-ink); }
+  .pwa-install-notice button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
   @media (prefers-reduced-motion: reduce) {
     .pwa-install__circle,
