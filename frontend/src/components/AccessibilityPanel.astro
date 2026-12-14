@@ -97,8 +97,12 @@ const colorVisionOptions = [
 
 <script>
   import type { Language } from "../i18n";
-  import { createLocalizer } from "../i18n/localize-dom";
-  import { createTabReader } from "../scripts/tab-reader";
+
+  async function initializeAccessibility() {
+    const [{ createLocalizer }, { createTabReader }] = await Promise.all([
+      import("../i18n/localize-dom"),
+      import("../scripts/tab-reader"),
+    ]);
 
   type Appearance = "light" | "dark" | "high" | "negative";
   type Color = (typeof colorModes)[number];
@@ -237,4 +241,11 @@ const colorVisionOptions = [
   });
 
   applyPreferences();
+  }
+
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(() => { void initializeAccessibility(); }, { timeout: 2500 });
+  } else {
+    globalThis.setTimeout(() => { void initializeAccessibility(); }, 1500);
+  }
 </script>

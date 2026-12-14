@@ -1,4 +1,4 @@
-const VERSION = "aluna-pwa-v2";
+const VERSION = "aluna-pwa-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = [

@@ -362,7 +362,12 @@
   }
 
   if (!customElements.get("aluna-search")) {
-    customElements.define("aluna-search", AlunaSearch);
+    const registerSearch = () => customElements.define("aluna-search", AlunaSearch);
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(registerSearch, { timeout: 2500 });
+    } else {
+      globalThis.setTimeout(registerSearch, 1500);
+    }
   }
 </script>
 

@@ -39,10 +39,15 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
       <span data-pwa-message></span>
     </aside>
     <script>
-      import "../scripts/multimodal-feedback";
-    </script>
-    <script>
-      import "../scripts/pwa-client";
+      const schedulePwaAndFeedback = () => {
+        void import("../scripts/pwa-client");
+        void import("../scripts/multimodal-feedback");
+      };
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(schedulePwaAndFeedback, { timeout: 2000 });
+      } else {
+        globalThis.setTimeout(schedulePwaAndFeedback, 1000);
+      }
     </script>
   </body>
 </html>

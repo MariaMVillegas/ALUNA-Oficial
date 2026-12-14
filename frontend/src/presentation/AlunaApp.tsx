@@ -1,12 +1,7 @@
 import type { Role } from "../domain/models";
-import { RolePage } from "./RolePage";
-import { SearchResults } from "./SearchResults";
-import { ResetPassword } from "./Profile";
 import { authService, currentUser, dataService, type EmailChallenge } from "../application/services";
-import { VerificationFlow } from "./VerificationFlow";
 import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
-import { SpecialistTest } from "./SpecialistTest";
 import { useLoad } from "../application/hooks";
 import { Feedback } from "./ui";
 import type { SearchRequest } from "../application/search";
@@ -15,6 +10,8 @@ import {
   getFeedbackSource,
 } from "../application/feedback";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -68,6 +65,12 @@ import {
 
 type PublicView = "landing" | "login" | "register" | "recover";
 type Dialog = "privacy" | "terms" | null;
+
+const RolePage = lazy(() => import("./RolePage").then((module) => ({ default: module.RolePage })));
+const SearchResults = lazy(() => import("./SearchResults").then((module) => ({ default: module.SearchResults })));
+const ResetPassword = lazy(() => import("./Profile").then((module) => ({ default: module.ResetPassword })));
+const VerificationFlow = lazy(() => import("./VerificationFlow").then((module) => ({ default: module.VerificationFlow })));
+const SpecialistTest = lazy(() => import("./SpecialistTest").then((module) => ({ default: module.SpecialistTest })));
 function InteractionShell({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -429,7 +432,7 @@ function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
           />
         </section>
 
-        {onSpecialistTest && <SpecialistTest onStart={onSpecialistTest} />}
+        {onSpecialistTest && <Suspense fallback={null}><SpecialistTest onStart={onSpecialistTest} /></Suspense>}
 
         <section id="como-funciona" className="landing-section" tabIndex={-1} aria-labelledby="como-funciona-title">
           <h2 id="como-funciona-title" className="font-title text-2xl font-bold text-ink md:text-3xl">Cómo funciona</h2>
@@ -717,13 +720,13 @@ function Auth({ view, go, enter }: {
 
   if (challenge) return (
     <AuthFrame go={go} register={register} title="Confirma tu acceso a Aluna">
-      <VerificationFlow initial={challenge} done={() => {
+      <Suspense fallback={null}><VerificationFlow initial={challenge} done={() => {
         setChallenge(null);
         setFields({ firstName: "", lastName: "", email: "", phone: "", password: "", confirmPassword: "" });
         setTouched({});
         setAttempted(false);
         go("login");
-      }} />
+      }} /></Suspense>
     </AuthFrame>
   );
 
@@ -1117,9 +1120,11 @@ function Workspace({
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
           {page === "Búsqueda" ? (
-            <SearchResults query={query} />
+            <Suspense fallback={null}><SearchResults query={query} /></Suspense>
           ) : (
-            <RolePage role={role} page={page} navigate={go} />
+            <Suspense fallback={null}>
+              <RolePage role={role} page={page} navigate={go} />
+            </Suspense>
           )}
         </main>
       </div>
@@ -1232,14 +1237,14 @@ export default function App({ children }: { children?: ReactNode }) {
     return (
       <InteractionShell>
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
-        <ResetPassword
+        <Suspense fallback={null}><ResetPassword
           token={reset}
           done={() => {
             window.history.replaceState({}, "", window.location.pathname);
             setReset(null);
             setPublicView("login");
           }}
-        />
+        /></Suspense>
       </InteractionShell>
     );
   if (activation) return (
@@ -1247,10 +1252,10 @@ export default function App({ children }: { children?: ReactNode }) {
       {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
       <AuthFrame go={() => { setActivation(null); setPublicView("login"); }}
         register title="Activa tu cuenta">
-        <VerificationFlow invitation={activation} done={() => {
+        <Suspense fallback={null}><VerificationFlow invitation={activation} done={() => {
           setActivation(null);
           setPublicView("login");
-        }} />
+        }} /></Suspense>
       </AuthFrame>
     </InteractionShell>
   );
