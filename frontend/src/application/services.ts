@@ -1,5 +1,13 @@
 import { http, uploadStoryAudio } from "../infrastructure/http";
 import type { User, Role, Row, ContentItem, PublicPost, MyAccount, DirectoryProfessional, PageResult } from "../domain/models";
+
+function normalizePageResult<T>(payload: PageResult<T> | T[], pageSize: number): PageResult<T> {
+  if (Array.isArray(payload)) {
+    const total = payload.length;
+    return { items: payload, page: 1, pageSize: pageSize || total, total, pages: total ? Math.ceil(total / pageSize) : 1 };
+  }
+  return payload;
+}
 export let currentUser: User | null = null;
 export type EmailChallenge = {
   pending: true;
@@ -72,7 +80,8 @@ export const accountService = {
       q: options.q,
       status: options.status,
     });
-    return http<PageResult<User>>("/users?" + query);
+    return http<PageResult<User> | User[]>("/users?" + query)
+      .then((payload) => normalizePageResult(payload, options.pageSize));
   },
   create: (d: unknown) => http<User & { delivered?: boolean }>("/users", "POST", d),
   resendInvite: (id: string) => http<{ delivered: boolean }>("/users/" + id + "/resend-invite", "POST", {}),
@@ -155,7 +164,16 @@ export const dataService = {
       category: options.category ?? "",
       favorite: String(options.favorite ?? false),
     });
-    return http<PageResult<ContentItem> & { categories: string[] }>("/content?" + query);
+    return http<(PageResult<ContentItem> & { categories: string[] }) | ContentItem[]>("/content?" + query)
+      .then((payload) => {
+        if (Array.isArray(payload)) {
+          return {
+            ...normalizePageResult(payload, options.pageSize),
+            categories: [],
+          };
+        }
+        return payload;
+      });
   },
   add: (
     name:
