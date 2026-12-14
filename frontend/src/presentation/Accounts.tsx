@@ -3,6 +3,22 @@ import { accountService } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
 import type { Role, User } from "../domain/models";
 import { Panel, Field, Feedback, Empty, Confirm, Pagination, StatusBadge } from "./ui";
+import {
+  CheckCircle2,
+  Mail,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserRound,
+  UserRoundPlus,
+  UsersRound,
+  UserX,
+  X,
+} from "lucide-react";
 export function Accounts({ role }: { role: Role }) {
   const professional = role === "professional";
   const [page, setPage] = useState(1);
@@ -77,41 +93,102 @@ export function Accounts({ role }: { role: Role }) {
     }
   }
   const rows = list.data?.items ?? [];
+  const activeCount = rows.filter((user) => user.accessEnabled).length;
+  const pendingCount = rows.filter((user) =>
+    user.invitationPending || (!user.emailVerified && !user.demo),
+  ).length;
+  const copy = professional
+    ? {
+        title: "Gestión de profesionales",
+        description: "Administra el equipo de atención, sus credenciales y permisos de acceso.",
+        create: "Invitar profesional",
+        Icon: UserCheck,
+      }
+    : role === "admin"
+      ? {
+          title: "Gestión de administradores",
+          description: "Controla las cuentas con acceso a la administración de Aluna.",
+          create: "Crear administrador",
+          Icon: ShieldCheck,
+        }
+      : {
+          title: "Gestión de usuarios",
+          description: "Consulta y administra las cuentas de usuarios de la plataforma.",
+          create: "Crear usuario",
+          Icon: UsersRound,
+        };
   return (
-    <Panel title={professional ? "Gestión de profesionales" : "Gestión de cuentas"}>
+    <Panel title={copy.title} className={`account-manager account-manager-${role}`}>
+      <div className="account-manager-intro">
+        <span className="account-manager-heading-icon" aria-hidden="true"><copy.Icon size={24} /></span>
+        <p>{copy.description}</p>
+      </div>
       <Feedback state={list} />
       <Feedback state={action} />
-      <div className="live-actions">
+      <div className="account-stats" aria-label="Resumen de cuentas">
+        <div className="account-stat account-stat-total">
+          <span aria-hidden="true"><UsersRound size={20} /></span>
+          <div><strong>{list.data?.total ?? 0}</strong><small>Total</small></div>
+        </div>
+        <div className="account-stat account-stat-active">
+          <span aria-hidden="true"><CheckCircle2 size={20} /></span>
+          <div><strong>{activeCount}</strong><small>Activas visibles</small></div>
+        </div>
+        <div className="account-stat account-stat-inactive">
+          <span aria-hidden="true"><UserX size={20} /></span>
+          <div><strong>{Math.max(0, rows.length - activeCount)}</strong><small>Inactivas visibles</small></div>
+        </div>
+        <div className="account-stat account-stat-pending">
+          <span aria-hidden="true"><Mail size={20} /></span>
+          <div><strong>{pendingCount}</strong><small>Pendientes visibles</small></div>
+        </div>
+      </div>
+      <div className="account-toolbar">
         <button className="aluna-button-primary"
           onClick={() => {
             setEditing(null);
             setShow(!show);
           }}
+          aria-expanded={show && !editing}
         >
-          {professional ? "Invitar profesional" : "Crear cuenta"}
+          {professional ? <UserRoundPlus size={19} aria-hidden="true" /> : <Plus size={19} aria-hidden="true" />}
+          {copy.create}
         </button>
-        <input
-          className="live-input"
-          placeholder="Buscar nombre o correo"
-          aria-label="Buscar cuenta"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select
-          aria-label="Filtrar estado"
-          value={filter}
-          onChange={(e) => {
-            setPage(1);
-            setFilter(e.target.value);
-          }}
-        >
-          <option value="all">Todos</option>
-          <option value="true">Activos</option>
-          <option value="false">Inactivos</option>
-        </select>
+        <div className="account-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            className="live-input"
+            placeholder="Buscar por nombre, correo o credencial"
+            aria-label="Buscar cuenta"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <label className="account-filter">
+          <span className="sr-only">Filtrar por estado</span>
+          <select
+            aria-label="Filtrar estado"
+            value={filter}
+            onChange={(e) => {
+              setPage(1);
+              setFilter(e.target.value);
+            }}
+          >
+            <option value="all">Todos los estados</option>
+            <option value="true">Activos</option>
+            <option value="false">Inactivos</option>
+          </select>
+        </label>
       </div>
       {show && (
-        <form key={editing?.id || "new"} onSubmit={save}>
+        <form className="account-form" key={editing?.id || "new"} onSubmit={save}>
+          <div className="account-form-heading">
+            <span aria-hidden="true">{editing ? <Pencil size={20} /> : <UserRoundPlus size={20} />}</span>
+            <div>
+              <h3>{editing ? `Editar a ${editing.name}` : copy.create}</h3>
+              <p>{editing ? "Actualiza la información básica de esta cuenta." : "Completa los datos para registrar la nueva cuenta."}</p>
+            </div>
+          </div>
           {professional ? <div className="auth-field-grid">
             <Field label="Nombres">
               <input name="firstName" autoComplete="given-name" maxLength={60} required defaultValue={editing?.firstName} />
@@ -162,8 +239,9 @@ export function Accounts({ role }: { role: Role }) {
             </>
           )}
           <div className="live-actions">
-            <button className="aluna-button-primary" disabled={action.busy}>{action.busy ? "Procesando…" : professional && !editing ? "Crear y enviar invitación" : "Guardar"}</button>
-            <button type="button" onClick={() => setShow(false)}>
+            <button className="aluna-button-primary" disabled={action.busy}><CheckCircle2 size={18} aria-hidden="true" />{action.busy ? "Procesando…" : professional && !editing ? "Crear y enviar invitación" : "Guardar cambios"}</button>
+            <button type="button" className="account-button-neutral" onClick={() => { setShow(false); setEditing(null); }}>
+              <X size={18} aria-hidden="true" />
               Cancelar
             </button>
           </div>
@@ -183,8 +261,8 @@ export function Accounts({ role }: { role: Role }) {
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td>{u.name}</td>
-                <td>{u.email}</td>
+                <td><div className="account-person"><span className="account-avatar" aria-hidden="true">{u.name.trim().charAt(0).toUpperCase() || <UserRound size={18} />}</span><strong>{u.name}</strong></div></td>
+                <td><a className="account-email" href={`mailto:${u.email}`}><Mail size={16} aria-hidden="true" />{u.email}</a></td>
                 {professional && <td>{[u.specialty, u.license].filter(Boolean).join(" · ") || "Pendientes"}</td>}
                 <td>
                   <StatusBadge status={u.accessEnabled ? "active" : "inactive"} label={
@@ -196,28 +274,34 @@ export function Accounts({ role }: { role: Role }) {
                 <td>
                   <div className="live-actions">
                     {(!professional || u.accessEnabled || u.emailVerified || u.demo) &&
-                      <button onClick={() => setConfirm({ user: u, remove: false })}>
+                      <button className={u.accessEnabled ? "account-button-warning" : "account-button-success"} onClick={() => setConfirm({ user: u, remove: false })}>
+                        {u.accessEnabled ? <UserX size={17} aria-hidden="true" /> : <UserCheck size={17} aria-hidden="true" />}
                         {u.accessEnabled ? "Desactivar" : professional && !u.approved && !u.demo ? "Aprobar y activar" : u.active && !professional ? "Desactivar" : "Activar"}
                       </button>}
                     {((professional && u.invitationPending) ||
                       (role === "admin" && u.active && !u.emailVerified && !u.demo)) &&
-                      <button disabled={action.busy} onClick={() => void action.run(async () => {
+                      <button className="account-button-invite" disabled={action.busy} onClick={() => void action.run(async () => {
                         const result = await accountService.resendInvite(u.id);
                         if (!result.delivered) throw Error("No pudimos enviar el correo de activación. Inténtalo más tarde.");
                       }, "Correo de activación aceptado por el servidor de correo.")}>
+                        <Mail size={17} aria-hidden="true" />
                         {professional ? "Reenviar invitación" : "Reenviar activación"}
                       </button>}
                     <button
+                      className="account-button-edit"
                       onClick={() => {
                         setEditing(u);
                         setShow(true);
                       }}
                     >
+                      <Pencil size={17} aria-hidden="true" />
                       Editar
                     </button>
                     <button
+                      className="account-button-delete"
                       onClick={() => setConfirm({ user: u, remove: true })}
                     >
+                      <Trash2 size={17} aria-hidden="true" />
                       Eliminar
                     </button>
                   </div>
@@ -229,7 +313,7 @@ export function Accounts({ role }: { role: Role }) {
       </div>
       <Empty items={list.data ? rows : null} message="No hay cuentas que coincidan con esta búsqueda y filtro." />
       {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
-      <button onClick={() => list.reload({ feedback: true })}>Actualizar</button>
+      <button className="account-refresh" onClick={() => list.reload({ feedback: true })}><RefreshCw size={17} aria-hidden="true" />Actualizar lista</button>
       {confirm && (
         <Confirm
           busy={action.busy}
