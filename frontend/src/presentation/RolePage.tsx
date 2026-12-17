@@ -66,12 +66,30 @@ export function RolePage({
     if (map[page]) return <Accounts role={map[page]} key={page} />;
   }
   return (
-    <Panel title="Ayuda">
-      <p>
-        Registra tu estado de ánimo en Bienestar, consulta los horarios en Mis
-        citas y encuentra material en Recursos. Para problemas con tu cuenta,
-        contacta al administrador de tu institución.
-      </p>
+    <Panel title="Ayuda" heading="h1">
+      <h2 className="font-title font-bold">¿Por dónde empezar?</h2>
+      {role === "student" ? <>
+        <p>Registra cómo te sientes en Bienestar. En Mis citas puedes consultar horarios y reservar una cita.</p>
+        <div className="live-actions">
+          <button onClick={() => navigate("Bienestar")}>Bienestar</button>
+          <button onClick={() => navigate("Mis citas")}>Mis citas</button>
+        </div>
+      </> : role === "professional" ? <>
+        <p>Consulta tus citas en Agenda. En Evaluaciones y seguimiento puedes revisar los envíos autorizados.</p>
+        <div className="live-actions">
+          <button onClick={() => navigate("Agenda")}>Agenda</button>
+          <button onClick={() => navigate("Evaluaciones y seguimiento")}>Evaluaciones y seguimiento</button>
+        </div>
+      </> : <>
+        <p>Revisa el estado de las cuentas en Usuarios y Profesionales. En Moderación puedes revisar publicaciones y reportes.</p>
+        <div className="live-actions">
+          <button onClick={() => navigate("Usuarios")}>Usuarios</button>
+          <button onClick={() => navigate("Profesionales")}>Profesionales</button>
+          <button onClick={() => navigate("Moderación")}>Moderación</button>
+        </div>
+      </>}
+      <h2 className="font-title font-bold">Mi cuenta</h2>
+      <p>Abre Mi perfil desde el menú de tu cuenta para revisar tus datos y preferencias.</p>
       <p>
         ALUNA no sustituye la atención profesional ni ofrece monitoreo de
         emergencias. Si necesitas ayuda inmediata, acude a un servicio de

@@ -3,7 +3,7 @@ import { evaluationService as service, type Definition, type QueueItem, type Ver
 import { useLoad, useAction } from "../application/hooks";
 import { activities, dateLabel } from "../domain/models";
 import { AnswerList, evaluationTitle, fromJSON, when } from "./Questionnaires";
-import { Empty, Feedback, Field, Pagination, Panel, StatusBadge } from "./ui";
+import { Empty, Feedback, Field, Pagination, Panel, StatusBadge, useEditorGuard } from "./ui";
 
 const reviewStatus = { pending: "Pendiente de revisión", in_review: "En revisión", reviewed: "Revisada" };
 const versionStatus = { draft: "Borrador", validated: "Validado", published: "Publicado", inactive: "Inactivo" };
@@ -90,11 +90,11 @@ export function ProfessionalEvaluations() {
   </>;
 }
 
-function VersionEditor({ base, save, busy, cancel }: { base?: Version; save: (definition: Definition & { previousId?: string }) => Promise<void>; busy: boolean; cancel: () => void }) {
+function VersionEditor({ base, save, busy, cancel, editorRef }: { base?: Version; save: (definition: Definition & { previousId?: string }) => Promise<void>; busy: boolean; cancel: () => void; editorRef: ReturnType<typeof useEditorGuard>["ref"] }) {
   const initial = base ? fromJSON(base.questions) : [{ text: "", options: ["", ""] }];
   const [items, setItems] = useState(() => initial.map((q) => ({ text: q.text, options: (q.options ?? []).join("\n") })));
   const change = (index: number, field: "text" | "options", value: string) => setItems(items.map((item, i) => i === index ? { ...item, [field]: value } : item));
-  return <form onSubmit={(e) => {
+  return <form ref={editorRef} className="scroll-mt-24" data-editor-state={JSON.stringify(items)} onSubmit={(e) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     void save({ title: String(d.get("title")), category: String(d.get("category")), description: String(d.get("description")),
@@ -118,6 +118,11 @@ export function AdminEvaluations() {
   const data = useLoad(service.admin);
   const action = useAction();
   const [editor, edit] = useState<Version | "new">();
+  const guard = useEditorGuard();
+  function open(next: Version | "new") {
+    if (next === editor || (next !== "new" && editor !== "new" && next.id === editor?.id)) return guard.focus();
+    guard.leave(() => edit(next));
+  }
   const [student, setStudent] = useState("");
   const [studentQuery, setStudentQuery] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
@@ -134,15 +139,16 @@ export function AdminEvaluations() {
   }, [studentQuery]);
   return <>
     <Panel title="Gestión de cuestionarios">
-      <Feedback state={data} /><Feedback state={action} /><button onClick={() => edit("new")}>Nuevo cuestionario</button>
-      {editor && <VersionEditor key={typeof editor === "string" ? editor : editor.id} base={typeof editor === "string" ? undefined : editor} busy={action.busy} cancel={() => edit(undefined)}
+      <Feedback state={data} /><Feedback state={action} /><button onClick={() => open("new")}>Nuevo cuestionario</button>
+      {guard.dialog}
+      {editor && <VersionEditor editorRef={guard.ref} key={typeof editor === "string" ? editor : editor.id} base={typeof editor === "string" ? undefined : editor} busy={action.busy} cancel={() => guard.leave(() => edit(undefined))}
         save={async (input) => {
           if (await action.run(async () => { await service.version(input); await data.reload(); }, "Versión guardada para validación.")) edit(undefined);
         }} />}
       {result && <Empty items={result.catalog} message="Todavía no hay cuestionarios en el catálogo." />}
       {result?.catalog.map((v) => <article key={v.id} className="live-row evaluation-history">
         <strong>{v.title}</strong><small>{v.category} · {v.version}</small><StatusBadge status={v.state} label={versionStatus[v.state]} />
-        <button onClick={() => edit(v)}>Crear nueva versión</button>
+        <button onClick={() => open(v)}>Crear nueva versión</button>
         {v.state !== "draft" && <button disabled={action.busy} onClick={() => void action.run(async () => {
           await service.publish(v.id, v.state !== "published"); await data.reload();
         }, "Disponibilidad actualizada.")}>{v.state === "published" ? "Desactivar" : "Publicar"}</button>}

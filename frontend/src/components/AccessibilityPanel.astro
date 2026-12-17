@@ -3,10 +3,10 @@ import { Accessibility, BookOpen, ChevronDown, Circle, Eye, Focus, Keyboard, Min
 import ColorVisionFilters from "./ColorVisionFilters.astro";
 
 const colorVisionOptions = [
-  ["deuteranomaly", "Deuteranomalía"],
-  ["protanomaly", "Protanomalía"],
-  ["deuteranopia", "Deuteranopia"],
-  ["protanopia", "Protanopia"],
+  ["deuteranomaly", "Deuteranomalía", "Ajuste suave para distinguir verdes."],
+  ["protanomaly", "Protanomalía", "Ajuste suave para distinguir rojos."],
+  ["deuteranopia", "Deuteranopia", "Ajuste intenso para distinguir verdes."],
+  ["protanopia", "Protanopia", "Ajuste intenso para distinguir rojos."],
 ];
 ---
 
@@ -33,11 +33,11 @@ const colorVisionOptions = [
       <legend>Idioma</legend>
       <div class="accessibility-grid">
         <button type="button" class="min-w-fit" lang="es-PE" data-language="es" aria-pressed="true" autofocus>Español</button>
-        <button type="button" class="min-w-fit" lang="qu-PE" data-language="qu" aria-pressed="false">Qhichwa</button>
+        <button type="button" lang="qu-PE" data-language="qu" translate="no" aria-pressed="false">Quechua (Qhichwa)</button>
       </div>
     </fieldset>
     <fieldset>
-      <legend>Tamaño de texto</legend>
+      <legend><span>Tamaño de texto</span> <output data-text-percent>100%</output></legend>
       <div class="accessibility-grid">
         <button type="button" class="min-w-fit" data-text-size="1"><Plus aria-hidden="true" /><span>Aumentar texto</span></button>
         <button type="button" class="min-w-fit" data-text-size="-1"><Minus aria-hidden="true" /><span>Reducir texto</span></button>
@@ -64,8 +64,10 @@ const colorVisionOptions = [
             <Palette aria-hidden="true" /><span>Filtro Daltonismo</span><ChevronDown aria-hidden="true" className="accessibility-cvd-arrow" />
           </summary>
           <div class="accessibility-grid">
-            {colorVisionOptions.map(([value, label]) => (
-              <button type="button" data-color={value} aria-pressed="false">{label}</button>
+            {colorVisionOptions.map(([value, label, hint]) => (
+              <button type="button" data-color={value} aria-pressed="false">
+                <span>{label}<small>{hint}</small></span>
+              </button>
             ))}
             <button type="button" class="accessibility-wide" data-color="none" aria-pressed="true">Sin filtro</button>
           </div>
@@ -171,6 +173,7 @@ const colorVisionOptions = [
     reader.setEnabled(preferences.reader);
     root.classList.toggle("theme-dark", preferences.appearance === "dark");
     root.style.setProperty("--aluna-text-scale", `${preferences.zoom}%`);
+    panel.querySelector("output[data-text-percent]")!.textContent = `${preferences.zoom}%`;
     for (const button of buttons) {
       const { language, appearance, color, textSize, font, assist } = button.dataset;
       if (language || appearance || color || font || assist) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
 export type UiState = "ideal" | "empty" | "loading" | "error" | "partial";
@@ -24,16 +24,19 @@ export function resolveUiState(state: FeedbackState): UiState {
 
 export function Panel({
   title,
+  heading: Heading = "h2",
   children,
   className = "",
 }: {
   title: string;
+  heading?: "h1" | "h2";
   children: ReactNode;
   className?: string;
 }) {
+  const headingId = useId();
   return (
-    <section className={`soft-card live-panel ${className}`}>
-      <h2 className="font-title text-xl font-bold text-ink">{title}</h2>
+    <section aria-labelledby={headingId} className={`soft-card live-panel ${className}`}>
+      <Heading id={headingId} className="font-title text-xl font-bold text-ink">{title}</Heading>
       {children}
     </section>
   );
@@ -189,7 +192,7 @@ export function Pagination({
   total: number;
   onChange: (page: number) => void;
 }) {
-  if (pages <= 1) return null;
+  if (total <= 0 || pages <= 1) return null;
   return (
     <nav className="live-actions" aria-label="Paginación">
       <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)}>
@@ -223,14 +226,54 @@ export function LoadingStatus({ label }: { label: string }) {
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return <span className="aluna-status" data-status={status}><span aria-hidden="true" />{label ?? statusLabel[status] ?? status}</span>;
 }
+function editorValues(form: HTMLFormElement) {
+  const fields = Array.from(new FormData(form), ([name, value]) => [
+    name, typeof value === "string" ? value : value.name ? [value.name, value.size, value.lastModified] : null,
+  ]);
+  return JSON.stringify([fields, form.dataset.editorState]);
+}
+
+export function useEditorGuard() {
+  const form = useRef<HTMLFormElement | null>(null);
+  const initial = useRef("");
+  const [pending, setPending] = useState<() => void>();
+  const focus = useCallback(() => {
+    const element = form.current;
+    if (!element) return;
+    element.querySelector<HTMLElement>("input:not([type=hidden]):enabled, textarea:enabled, select:enabled")
+      ?.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "start", behavior: "instant" });
+  }, []);
+  const ref = useCallback((element: HTMLFormElement | null) => {
+    form.current = element;
+    initial.current = element ? editorValues(element) : "";
+    if (element) requestAnimationFrame(() => {
+      if (form.current === element) focus();
+    });
+  }, [focus]);
+  function leave(next: () => void) {
+    if (form.current && editorValues(form.current) !== initial.current) setPending(() => next);
+    else next();
+  }
+  const dialog = pending && <Confirm busy={false} message="Hay cambios sin guardar. ¿Quieres descartarlos?"
+    cancelLabel="Seguir editando" confirmLabel="Descartar cambios"
+    onCancel={() => setPending(undefined)}
+    onConfirm={() => { setPending(undefined); pending(); }} />;
+  return { ref, focus, leave, dialog };
+}
+
 export function Confirm({
   message,
+  cancelLabel = "Cancelar",
+  confirmLabel = "Confirmar",
   onConfirm,
   onCancel,
   busy,
   error,
 }: {
   message: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   busy: boolean;
@@ -274,10 +317,10 @@ export function Confirm({
           data-feedback-action="cancel"
           data-feedback-message="Acción cancelada."
         >
-          Cancelar
+          {cancelLabel}
         </button>
         <button type="button" onClick={onConfirm} disabled={busy}>
-          Confirmar
+          {confirmLabel}
         </button>
       </div>
     </dialog>

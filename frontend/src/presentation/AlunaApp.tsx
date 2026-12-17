@@ -83,7 +83,8 @@ function InteractionShell({ children }: { children: ReactNode }) {
   return (
     <div onClick={handleAction}>
       {children}
-      <Modal show={dialog !== null} onClose={() => setDialog(null)}>
+      <Modal show={dialog !== null} onClose={() => setDialog(null)}
+        theme={{ content: { inner: "bg-surface text-ink" } }}>
         <ModalHeader>
           {dialog === "privacy" ? "Aviso de privacidad" : "Términos de uso"}
         </ModalHeader>
@@ -222,9 +223,9 @@ function Title({
           {eyebrow}
         </div>
       )}
-      <div className="font-title text-2xl font-bold tracking-tight text-ink md:text-3xl">
+      <h2 className="font-title text-2xl font-bold tracking-tight text-ink md:text-3xl">
         {children}
-      </div>
+      </h2>
       {subtitle && (
         <div className="mt-2 max-w-2xl text-sm leading-6 text-muted">
           {subtitle}
@@ -287,7 +288,8 @@ function LandingCards({ items }: { items: typeof landingSteps | typeof landingVa
   </div>;
 }
 
-function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
+function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }: {
+  onResources: () => void;
   go?: (view: PublicView) => void;
   onReturn?: () => void;
   onSpecialistTest?: () => void;
@@ -399,7 +401,7 @@ function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
       </div>
       {startupNotice && <div className="landing-startup-notice">{startupNotice}</div>}
 
-      <main className="mx-auto max-w-7xl px-5 pb-16 pt-4 md:px-8">
+      <main aria-label="Página principal de ALUNA" className="mx-auto max-w-7xl px-5 pb-16 pt-4 md:px-8">
         <section className="aluna-intro grid items-center gap-6 rounded-2xl border border-line bg-surface p-6 md:grid-cols-2 md:p-10">
           <div className="min-w-0">
             <h1 className="font-title text-3xl font-bold leading-tight tracking-tight text-ink md:text-5xl">
@@ -437,7 +439,7 @@ function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
           />
         </section>
 
-        {onSpecialistTest && <Suspense fallback={null}><SpecialistTest onStart={onSpecialistTest} /></Suspense>}
+        {onSpecialistTest && <Suspense fallback={null}><SpecialistTest onStart={onSpecialistTest} requiresAccount={!onReturn} /></Suspense>}
 
         <section id="como-funciona" className="landing-section" tabIndex={-1} aria-labelledby="como-funciona-title">
           <h2 id="como-funciona-title" className="font-title text-2xl font-bold text-ink md:text-3xl">Cómo funciona</h2>
@@ -445,7 +447,7 @@ function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
           <LandingCards items={landingSteps} />
         </section>
 
-        <section id="acompanamiento" className="mt-16 scroll-mt-6 md:mt-24" tabIndex={-1}>
+        <section id="acompanamiento" aria-label="Acompañamiento" className="mt-16 scroll-mt-6 md:mt-24" tabIndex={-1}>
           <div className="text-center">
             <Title eyebrow="Cómo te acompaña Aluna">
               Un espacio para cada momento
@@ -478,19 +480,23 @@ function Landing({ go, onReturn, onSpecialistTest, startupNotice }: {
           </div>
         </section>
 
-        <section id="recursos" className="mt-16 scroll-mt-6" tabIndex={-1}>
+        <section id="recursos" aria-label="Recursos" className="mt-16 scroll-mt-6" tabIndex={-1}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <Title subtitle="Explora las categorías de bienestar de ALUNA.">
               Recursos para tu día a día
             </Title>
-            {!onReturn && <Button
+            <div className="flex flex-wrap items-center gap-2">
+            {!onReturn && <span id="resources-login" className="text-sm text-muted">Inicia sesión para acceder a todos los recursos.</span>}
+            <Button
               color="light"
               size="sm"
-              className="nav-ghost hidden sm:flex"
-              onClick={() => go?.("register")}
+              className="nav-ghost"
+              aria-describedby={!onReturn ? "resources-login" : undefined}
+              onClick={onResources}
             >
-              Ver todos <ArrowRight size={15} className="ml-1" />
-            </Button>}
+              Ver todos los recursos <ArrowRight size={15} className="ml-1" />
+            </Button>
+            </div>
           </div>
           <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {resourceItems.map((item) => (
@@ -588,7 +594,7 @@ function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="auth-page">
+    <main className="auth-page">
       <div className="auth-shell">
         <div className="auth-visual-panel">
           <div className="auth-visual-toolbar">
@@ -603,9 +609,9 @@ function AuthFrame({
             <AccessibilityToggle />
           </div>
           <Logo />
-          <div className="mt-8 max-w-sm font-title text-3xl font-bold leading-tight text-ink">
+          <h1 className="mt-8 max-w-sm font-title text-3xl font-bold leading-tight text-ink">
             {title}
-          </div>
+          </h1>
           {text && (
             <div className="mt-3 max-w-xs text-sm leading-6 text-muted">
               {text}
@@ -625,7 +631,7 @@ function AuthFrame({
           <Card className="soft-card w-full max-w-md">{children}</Card>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -644,7 +650,7 @@ function Auth({ view, go, enter }: {
   const [touched, setTouched] = useState<Partial<Record<keyof typeof fields | "accepted", boolean>>>({});
   const [attempted, setAttempted] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const register = view === "register";
@@ -805,17 +811,20 @@ function Auth({ view, go, enter }: {
           </Button>
         </div>}
         {register && <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <fieldset className="min-w-0 space-y-2 text-sm">
+            <legend className="font-bold text-ink">Términos y privacidad</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-primary-deep">
+              <button type="button" data-policy-dialog="terms" className="underline">Términos y condiciones</button>
+              <button type="button" data-policy-dialog="privacy" className="underline">Política de privacidad</button>
+            </div>
             <label className="flex items-center gap-2">
               <Checkbox id="auth-accepted" checked={accepted} required aria-invalid={!!showError("accepted")}
                 aria-describedby={showError("accepted") ? "auth-accepted-error" : undefined}
                 onBlur={() => setTouched(previous => ({ ...previous, accepted: true }))}
                 onChange={event => setAccepted(event.target.checked)} />
-              Acepto los documentos
+              Acepto los términos y la política de privacidad.
             </label>
-            <button type="button" data-policy-dialog="terms" className="underline">Términos y condiciones</button>
-            <button type="button" data-policy-dialog="privacy" className="underline">Política de privacidad</button>
-          </div>
+          </fieldset>
           {hint("accepted")}
         </div>}
         {formError && <Alert color="failure" role="alert">{formError}</Alert>}
@@ -891,6 +900,8 @@ function Workspace({
   logout,
   search,
   onVisitLanding,
+  resourcesRequested,
+  onResourcesOpened,
   initialQuestionnaireRequest,
 }: {
   role: Role;
@@ -898,6 +909,8 @@ function Workspace({
   logout: () => void;
   search: ReactNode;
   onVisitLanding: () => void;
+  resourcesRequested: boolean;
+  onResourcesOpened: () => void;
   initialQuestionnaireRequest: number;
 }) {
   const [page, setPage] = useState(role === "student" && initialQuestionnaireRequest ? "Cuestionario inicial" : "Inicio");
@@ -906,6 +919,14 @@ function Workspace({
   const [desktopNav, setDesktopNav] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   const [profileMenu, setProfileMenu] = useState(false);
   const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!resourcesRequested) return;
+    setQuery("");
+    setPage("Recursos");
+    onResourcesOpened();
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [resourcesRequested, onResourcesOpened]);
   useEffect(() => {
     if (role !== "student" || !initialQuestionnaireRequest) return;
     setPage("Cuestionario inicial");
@@ -1120,7 +1141,7 @@ function Workspace({
             </div>
           </div>
         </header>
-        <main className="workspace" ref={main} tabIndex={-1}>
+        <main className="workspace" aria-label={activePage} ref={main} tabIndex={-1}>
           <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={onVisitLanding}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
@@ -1140,6 +1161,7 @@ function Workspace({
 export default function App({ children }: { children?: ReactNode }) {
   const [publicView, setPublicView] = useState<PublicView>("landing");
   const [role, setRole] = useState<Role | null>(null);
+  const [resourcesRequested, requestResources] = useState(false);
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
   const returnPosition = useRef<{ scroll: number; source: HTMLElement | null }>({ scroll: 0, source: null });
@@ -1202,6 +1224,8 @@ export default function App({ children }: { children?: ReactNode }) {
           profileVersion={profileVersion}
           search={children}
           initialQuestionnaireRequest={initialQuestionnaireRequest}
+          resourcesRequested={resourcesRequested}
+          onResourcesOpened={() => requestResources(false)}
           onVisitLanding={() => {
             returnPosition.current = { scroll: window.scrollY, source: document.activeElement instanceof HTMLElement ? document.activeElement : null };
             setVisitingLanding(true);
@@ -1223,6 +1247,12 @@ export default function App({ children }: { children?: ReactNode }) {
       );
     if (publicView === "landing") return <Landing
       go={setPublicView}
+      onResources={() => {
+        requestInitialQuestionnaire(0);
+        requestResources(true);
+        setPublicView("login");
+        window.scrollTo(0, 0);
+      }}
       startupNotice={startupError
         ? <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />
         : undefined}
@@ -1233,10 +1263,13 @@ export default function App({ children }: { children?: ReactNode }) {
       }}
     />;
     return <Auth key={publicView} view={publicView} go={(view) => {
-      if (view === "landing") requestInitialQuestionnaire(0);
+      if (view === "landing") {
+        requestInitialQuestionnaire(0);
+        requestResources(false);
+      }
       setPublicView(view);
     }} enter={setRole} />;
-  }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, startupError, startupRetryable, retrySession]);
+  }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, resourcesRequested, startupError, startupRetryable, retrySession]);
 
   if (reset)
     return (
@@ -1270,7 +1303,11 @@ export default function App({ children }: { children?: ReactNode }) {
         {startupError && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
         {sessionError && <p role="alert">{sessionError}</p>}
         {screen}
-        {visitingLanding && <Landing onSpecialistTest={role === "student" ? () => {
+        {visitingLanding && <Landing onResources={() => {
+          requestInitialQuestionnaire(0);
+          requestResources(true);
+          setVisitingLanding(false);
+        }} onSpecialistTest={role === "student" ? () => {
           requestInitialQuestionnaire((request) => request + 1);
           setVisitingLanding(false);
         } : undefined} onReturn={() => {

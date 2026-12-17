@@ -14,8 +14,12 @@ const pageResult = (items, page, pageSize, total) => ({
 const searchPattern = (q) => q ? `%${q.replace(/[!%_]/g, "!$&")}%` : "";
 async function visible(u, id) {
   s.uuid.parse(id);
-  const [p] = await repo.execute("community_1", [id, u.id]);
+  const [p] = await repo.query(
+    "SELECT status FROM posts WHERE id=? AND (status='published' OR user_id=?)",
+    [id, u.id],
+  );
   ensure(p, 404, "Publicación no encontrada.");
+  ensure(p.status !== "pending", 403, "La publicación está pendiente de moderación.");
 }
 export const community = {
   publicPosts: () => repo.execute("community_19"),
@@ -46,7 +50,7 @@ export const community = {
     await repo.execute("community_3", [u.id, id]);
   },
   async unlike(u, id) {
-    s.uuid.parse(id);
+    await visible(u, id);
     await repo.execute("community_4", [u.id, id]);
   },
   async comments(u, id, input, queryInput = {}) {

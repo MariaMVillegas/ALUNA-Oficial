@@ -5,7 +5,7 @@ import { dateLabel } from "../domain/models";
 import { dayInLima, formatTime, parseDateTime } from "../i18n/formats";
 import { evaluationTitle, fromJSON, QuestionControl, when } from "./Questionnaires";
 import { ReviewForm } from "./EvaluationManagement";
-import { Confirm, Empty, Feedback, Field, Pagination, Panel, StatusBadge } from "./ui";
+import { Confirm, Empty, Feedback, Field, Pagination, Panel, StatusBadge, useEditorGuard } from "./ui";
 
 const tabs = ["Respuestas generales", "Mis formularios", "Crear formulario", "Respuestas recibidas"] as const;
 const types: Record<QuestionType, string> = {
@@ -25,7 +25,7 @@ function FormPreview({ questions }: { questions: Question[] }) {
   </fieldset>)}</div>;
 }
 
-function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input: FormInput) => Promise<void>; busy: boolean }) {
+function Builder({ draft, save, busy, editorRef, cancel }: { draft?: ProfessionalForm; save: (input: FormInput) => Promise<void>; busy: boolean; editorRef: ReturnType<typeof useEditorGuard>["ref"]; cancel: () => void }) {
   const [questions, setQuestions] = useState(() => draft ? fromJSON(draft.questions) : [newQuestion()]);
   const [audience, setAudience] = useState<"individual" | "all">(draft?.audience ?? "individual");
   const [student, setStudent] = useState(draft?.target_student_id ?? "");
@@ -44,7 +44,7 @@ function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     return next;
   });
-  return <form onSubmit={(e) => {
+  return <form ref={editorRef} className="scroll-mt-24" data-editor-state={JSON.stringify([questions, audience, student])} onSubmit={(e) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const button = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -95,6 +95,7 @@ function Builder({ draft, save, busy }: { draft?: ProfessionalForm; save: (input
       <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>Previsualizar</button>
       <button type="submit" value="draft" formNoValidate disabled={busy}>Guardar como borrador</button>
       <button type="submit" value="publish" className="aluna-button-primary" disabled={busy}>Publicar y asignar</button>
+      <button type="button" disabled={busy} onClick={cancel}>Cancelar</button>
     </div>
     {preview && <><h3>Vista previa</h3><FormPreview questions={questions} /></>}
   </form>;
@@ -107,6 +108,7 @@ export function ProfessionalForms() {
   const [formId, setFormId] = useState("");
   const [reviewId, setReviewId] = useState("");
   const [editing, setEditing] = useState<ProfessionalForm>();
+  const guard = useEditorGuard();
   const [viewing, setViewing] = useState<ProfessionalForm>();
   const [archive, setArchive] = useState<ProfessionalForm>();
   const [generalPage, setGeneralPage] = useState(1);
@@ -155,10 +157,11 @@ export function ProfessionalForms() {
   if (viewing) return <Panel title={viewing.title}><p>{viewing.description}</p>
     <FormPreview questions={fromJSON(viewing.questions)} /><button onClick={() => setViewing(undefined)}>Volver a mis formularios</button></Panel>;
   return <Panel title="Cuestionarios">
+    {guard.dialog}
     <div className="aluna-tabs" role="group" aria-label="Cuestionarios">
       {tabs.map((label) => <button key={label} aria-pressed={tab === label} onClick={() => {
         if (label === "Crear formulario" && tab !== label) setEditing(undefined);
-        setTab(label);
+        if (tab !== label) guard.leave(() => setTab(label));
       }}>{label}</button>)}
     </div>
     <Feedback state={action} />
@@ -189,7 +192,8 @@ export function ProfessionalForms() {
         </div>
       </article>)}
     </>}
-    {tab === "Crear formulario" && <Builder key={editing?.id ?? "new"} draft={editing} busy={action.busy} save={async (input) => {
+    {tab === "Crear formulario" && <Builder editorRef={guard.ref} cancel={() => guard.leave(() => setTab("Mis formularios"))}
+      key={editing?.id ?? "new"} draft={editing} busy={action.busy} save={async (input) => {
       if (await action.run(async () => {
         await service.saveForm(editing?.state === "draft" ? editing.id : undefined,
           { ...input, previousId: editing?.state !== "draft" ? editing?.id : undefined });

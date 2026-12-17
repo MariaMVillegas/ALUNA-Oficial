@@ -45,7 +45,12 @@
 .account-photo-picker { border: 1px solid var(--color-line); background: var(--color-page); }
 .account-photo-picker:focus-within { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .account-photo-picker:hover, .account-remove-photo:hover { background: var(--color-lavender); }
-.account-tabs { margin-bottom: 1rem; }
+.account-tabs { margin-bottom: 1rem; flex-wrap: wrap; }
+.account-tabs .utab[aria-pressed="true"] {
+  background: var(--color-lavender) !important;
+  color: var(--color-ink) !important;
+  border-bottom-color: currentColor !important;
+}
 .account-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: .55rem .65rem; min-height: 44px; }
 .account-content { min-width: 0; }
 .account-data { position: relative; }

@@ -25,6 +25,14 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
     <a class="figma-bypass-link" href="#aluna-content">Saltar al contenido principal</a>
     <AccessibilityPanel />
     <PwaInstallButton />
+    <aside id="pwa-update" aria-label="Actualización de ALUNA" hidden>
+      <p role="status">Hay una nueva versión de ALUNA. Guarda tus cambios antes de actualizar.</p>
+      <div>
+        <button type="button" data-update-now>Actualizar</button>
+        <button type="button" data-update-later>Posponer</button>
+        <button type="button" data-update-close>Cerrar</button>
+      </div>
+    </aside>
     <div id="aluna-content" tabindex="-1"><slot /></div>
     <p
       id="aluna-feedback-status"
@@ -51,3 +59,22 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
     </script>
   </body>
 </html>
+
+<style>
+  #pwa-update {
+    position: fixed;
+    z-index: 61;
+    inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)) auto;
+    width: min(24rem, 100% - 2rem);
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 8px 28px rgb(37 60 155 / 14%);
+    font-size: .9rem;
+  }
+  #pwa-update div { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  #pwa-update button { padding: .5rem; min-height: 44px; color: var(--color-primary-deep); font-weight: 700; border-radius: .65rem; }
+  #pwa-update [data-update-now] { background: var(--color-lavender); }
+</style>

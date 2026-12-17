@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 
 const publicRoot = new URL("../public/", import.meta.url);
@@ -92,17 +93,49 @@ test("la capa offline explica que no se persisten ni sincronizan datos privados"
   assert.doesNotMatch(workerSource, /\/api\/|\/moods|\/evaluations/);
 });
 
-test("las actualizaciones esperan al ciclo seguro y no fuerzan recargas", async () => {
+test("solo Actualizar solicita la activación y permite recargar al cambiar el controlador", async () => {
   const layout = await readFile(new URL("../src/layouts/Layout.astro", import.meta.url), "utf8");
   const client = await readFile(new URL("../src/scripts/pwa-client.ts", import.meta.url), "utf8");
   const workerSource = await readFile(new URL("sw.js", publicRoot), "utf8");
   const installButton = await readFile(new URL("../src/components/PwaInstallButton.astro", import.meta.url), "utf8");
 
-  assert.doesNotMatch(layout, /pwa-update|Actualizar ALUNA|Hay una actualización de ALUNA lista para instalar/);
-  assert.doesNotMatch(client, /location\.reload|SKIP_WAITING|registration\.update\(\)|offerWaitingUpdate/);
+  assert.match(layout, /id="pwa-update"[^>]*hidden/);
+  const controls = new Map(["now", "later", "close"].map(action => [
+    "[data-update-" + action + "]", new EventTarget(),
+  ]));
+  const notice = { hidden: true, querySelector: selector => controls.get(selector) };
+  const serviceWorker = new EventTarget();
+  const registration = new EventTarget();
+  const requests = [];
+  let reloads = 0;
+  const watch = vm.runInNewContext(stripTypeScriptTypes(
+    client.slice(client.indexOf("function watchUpdates"), client.indexOf("if (window.isSecureContext")),
+  ) + "\nwatchUpdates", {
+    document: { querySelector: selector => selector === "#pwa-update" ? notice : null },
+    navigator: { serviceWorker },
+    window: { clearTimeout() {}, setTimeout() {}, location: { reload: () => reloads++ } },
+  });
+  watch(registration);
+  assert.equal(notice.hidden, true);
+  registration.active = {};
+  for (const action of ["later", "close", "now"]) {
+    registration.installing = new EventTarget();
+    registration.dispatchEvent(new Event("updatefound"));
+    registration.waiting = Object.assign(registration.installing, {
+      state: "installed", postMessage: message => requests.push(message.type),
+    });
+    registration.waiting.dispatchEvent(new Event("statechange"));
+    assert.equal(notice.hidden, false);
+    controls.get("[data-update-" + action + "]").dispatchEvent(new Event("click"));
+    assert.equal(notice.hidden, true);
+    assert.equal(reloads, 0);
+    serviceWorker.dispatchEvent(new Event("controllerchange"));
+    assert.equal(reloads, action === "now" ? 1 : 0);
+    assert.deepEqual(requests, action === "now" ? ["ACTIVATE_UPDATE"] : []);
+  }
   assert.match(client, /serviceWorker\.register\("\/sw\.js"/);
   assert.match(workerSource, /self\.clients\.claim\(\)/);
-  assert.doesNotMatch(workerSource, /SKIP_WAITING|self\.skipWaiting\(\)/);
+  assert.match(workerSource, /if \(event\.data\?\.type === "ACTIVATE_UPDATE"\) event\.waitUntil\(self\.skipWaiting\(\)\)/);
   assert.match(installButton, /width: 40px;\s+height: 40px;/);
   assert.match(client, /if \(!deferredInstallPrompt\) \{\s*showInstallNotice\(/);
   assert.match(client, /window\.addEventListener\("appinstalled"/);

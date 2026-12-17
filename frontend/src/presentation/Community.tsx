@@ -6,7 +6,7 @@ import { dataService, currentUser } from "../application/services";
 import { useAction, useLoad, useOfflineFavorites } from "../application/hooks";
 import { normalizeSearch } from "../application/search";
 import { dateLabel, statusLabel, type Role, type Row } from "../domain/models";
-import { Panel, Field, Feedback, Empty, Pagination, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Pagination, StatusBadge, useEditorGuard } from "./ui";
 export function Wall() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
@@ -100,6 +100,7 @@ export function Wall() {
             {p.own && <StatusBadge status={p.status} />}
           </div>
           <p className="live-content" translate="no">{p.body}</p>
+          {p.status === "pending" ? <p className="text-muted">Podrás interactuar cuando se apruebe la publicación.</p> : <>
           <div className="live-actions">
             <button
               disabled={action.busy}
@@ -141,6 +142,7 @@ export function Wall() {
               <button disabled={action.busy}>Enviar reporte</button>
             </form>
           )}
+          </>}
         </article>
       ))}
       {data.data && <Pagination page={data.data.page} pages={data.data.pages} total={data.data.total} onChange={setPage} />}
@@ -162,7 +164,7 @@ function Comments({ id }: { id: string }) {
       <Empty items={rows} message="Todavía no hay comentarios en esta publicación." />
       {rows.map((c) => (
         <p className="live-row" key={c.id}>
-          {c.body} · {statusLabel[c.status]}
+          <span translate="no">{c.body}</span> · {statusLabel[c.status]}
         </p>
       ))}
       <form
@@ -208,8 +210,8 @@ export function Moderation() {
           <Empty items={data.data?.[kind] || null} />
           {data.data?.[kind].map((p) => (
             <div className="live-row" key={p.id}>
-              <p>{p.body}</p>
-              {p.reason && <p>Reporte: {p.reason}</p>}
+              <p translate="no">{p.body}</p>
+              {p.reason && <p>Reporte: <span translate="no">{p.reason}</span></p>}
               <div className="live-actions">
                 {["published", "hidden"].map((status) => (
                   <button
@@ -259,6 +261,8 @@ export function Content({
     [favorites, setFavorites] = useState(false),
     [edit, setEdit] = useState<Row | null>(null),
     [show, setShow] = useState(false);
+  const guard = useEditorGuard();
+  const cancel = () => guard.leave(() => { setShow(false); setEdit(null); });
   const [selected, setSelected] = useState<string | null>(null);
   const [category, setCategory] = useState("");
   const data = useLoad(
@@ -318,22 +322,27 @@ export function Content({
             setPage(1);
           }}
         >
-          {favorites ? "Ver todos" : "Ver favoritos"}
+          <Heart size={17} aria-hidden="true" fill={favorites ? "currentColor" : "none"} />
+          {favorites ? "Quitar filtro de favoritos" : "Solo favoritos"}
         </button>
         {role !== "student" && (
           <button
             className="aluna-button-primary"
             onClick={() => {
+              if (show) return cancel();
               setEdit(null);
-              setShow(!show);
+              setShow(true);
             }}
           >
             Crear contenido
           </button>
         )}
       </div>
+      {guard.dialog}
       {show && (
         <form
+          ref={guard.ref}
+          className="scroll-mt-24"
           key={edit?.id || "new"}
           onSubmit={(e) => {
             e.preventDefault();
@@ -399,16 +408,23 @@ export function Content({
             Publicado
           </label>
           <button disabled={action.busy}>Guardar contenido</button>
-          <button type="button" onClick={() => setShow(false)}>
+          <button type="button" onClick={cancel}>
             Cancelar
           </button>
         </form>
       )}
       {!!categories.length && <div className="rf21-filters" role="group" aria-label="Categoría">
-        <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>Todos</button>
+        <button type="button" aria-pressed={!category} onClick={() => { setCategory(""); setPage(1); }}>Todas las categorías</button>
         {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(name); setPage(1); }}>{name}</button>)}
       </div>}
-      {data.data && <Empty items={visibleRows} message="No se encontraron resultados." />}
+      {data.data && !data.loading && !data.error && !visibleRows.length && <>
+        <Empty items={visibleRows} message="No se encontraron resultados." />
+        {(query || search || category || favorites) && <div className="live-actions">
+          <button type="button" onClick={() => {
+            setQuery(""); setSearch(""); setCategory(""); setFavorites(false); setPage(1);
+          }}>Limpiar búsqueda</button>
+        </div>}
+      </>}
       {!!visibleRows.length && <div className="rf21-grid">{visibleRows.map((item) => <article key={item.id} className="rf21-card">
         <img src={kind === "story" ? storyCover(item) : resourceCover(item.category)} alt="" loading="lazy" />
         {!!item.published && <button type="button" className="rf21-heart" aria-label={item.favorite ? "Quitar favorito" : "Guardar favorito"} aria-pressed={!!item.favorite} disabled={action.busy || favoriteSync.state.busy} onClick={() => toggleFavorite(item)}><Heart size={19} aria-hidden="true" fill={item.favorite ? "currentColor" : "none"} /></button>}
@@ -423,8 +439,8 @@ export function Content({
             {item.url && /^https?:\/\//i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>}
           </details>}
           {(role === "admin" || item.created_by === currentUser?.id) && <button type="button" onClick={() => {
-            setEdit(item);
-            setShow(true);
+            if (show && edit?.id === item.id) return guard.focus();
+            guard.leave(() => { setEdit(item); setShow(true); });
           }}>Editar / despublicar</button>}
         </div>
       </article>)}</div>}

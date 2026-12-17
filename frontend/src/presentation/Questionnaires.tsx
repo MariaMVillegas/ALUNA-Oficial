@@ -21,7 +21,7 @@ export const when = (row: Pick<Submission, "submitted_at" | "created_at">) => da
 export function AnswerList({ item }: { item: Pick<Submission, "answers" | "questions"> }) {
   const answers = fromJSON(item.answers);
   return <ol className="evaluation-answers">{getQuestions(item).map((question, index) => (
-    <li key={index}><strong>{question.text}</strong><p translate={typeof answers[index] === "string" ? "no" : undefined}>{answerText(question, answers[index])}</p></li>
+    <li key={index}><strong>{question.text}</strong><p translate={answers[index] != null ? "no" : undefined}>{answerText(question, answers[index])}</p></li>
   ))}</ol>;
 }
 
@@ -87,7 +87,7 @@ export function QuestionControl({ question, value, change, name, student = false
     };
     return <label key={i}>
       {student ? <Control className="student-question-choice" {...props} /> : <input type={multiple ? "checkbox" : "radio"} {...props} />}
-      <span>{choice.label}</span>
+      <span translate="no">{choice.label}</span>
     </label>;
   })}</div>;
 }
@@ -244,7 +244,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
       <div className="student-questionnaire-intro">
         <span className="student-questionnaire-icon"><ClipboardList aria-hidden="true" /></span>
         <div>
-          <h2 id="student-questionnaires-title">Cuestionarios</h2>
+          <h1 id="student-questionnaires-title">Cuestionarios</h1>
           <p>Registra tu bienestar a tu ritmo. Estos cuestionarios no generan diagnósticos.</p>
           <p>Conócete mejor, reflexiona sobre tus emociones y hábitos de bienestar.</p>
         </div>

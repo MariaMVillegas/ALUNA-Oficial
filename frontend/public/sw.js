@@ -1,4 +1,4 @@
-const VERSION = "aluna-pwa-v3";
+const VERSION = "aluna-pwa-v4";
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = [
@@ -101,6 +101,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "ACTIVATE_UPDATE") event.waitUntil(self.skipWaiting());
   if (event.data?.type === "REFRESH_PUBLIC_CACHE") event.waitUntil(refreshPublicAssets());
 });
 

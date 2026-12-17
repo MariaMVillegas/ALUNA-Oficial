@@ -13,7 +13,7 @@ const accountListQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   q: z.string().trim().max(120).default(""),
-  status: z.enum(["all", "true", "false"]).default("all"),
+  status: z.enum(["all", "true", "false", "emailPending"]).default("all"),
 });
 
 function professionalValues({ firstName, lastName, ...fields }) {
@@ -34,14 +34,19 @@ export const accounts = {
     }
 
     if (status !== "all") {
-      const canSignIn = `(u.active=1 AND (
-        (u.email_verified_at IS NOT NULL AND (u.role<>'professional' OR u.professional_approved_at IS NOT NULL))
-        OR (?=1 AND u.onboarding='legacy' AND u.email IN (
-          'admin@aluna.test','profesional1@aluna.test','profesional2@aluna.test',
-          'estudiante1@aluna.test','estudiante2@aluna.test'
-        ))
+      const localDemo = `(?=1 AND u.onboarding='legacy' AND u.email IN (
+        'admin@aluna.test','profesional1@aluna.test','profesional2@aluna.test',
+        'estudiante1@aluna.test','estudiante2@aluna.test'
       ))`;
-      conditions.push(status === "true" ? canSignIn : `NOT ${canSignIn}`);
+      if (status === "emailPending") {
+        conditions.push(`u.email_verified_at IS NULL AND NOT ${localDemo}`);
+      } else {
+        const canSignIn = `(u.active=1 AND (
+          (u.email_verified_at IS NOT NULL AND (u.role<>'professional' OR u.professional_approved_at IS NOT NULL))
+          OR ${localDemo}
+        ))`;
+        conditions.push(status === "true" ? canSignIn : `NOT ${canSignIn}`);
+      }
       params.push(Number(demoAccountsEnabled()));
     }
 

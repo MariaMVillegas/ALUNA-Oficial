@@ -129,9 +129,60 @@ if (navigator.onLine === false) {
   showStatus("Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
 }
 
+function watchUpdates(registration: ServiceWorkerRegistration) {
+  const notice = document.querySelector<HTMLElement>("#pwa-update");
+  if (!notice) return;
+  let offered: ServiceWorker | undefined;
+  let activating = false;
+  let timer = 0;
+  function hide() {
+    window.clearTimeout(timer);
+    notice!.hidden = true;
+  }
+  function show() {
+    if (!offered || registration.waiting !== offered || activating) return;
+    notice!.hidden = false;
+    timer = window.setTimeout(() => {
+      if (!notice!.contains(document.activeElement)) hide();
+    }, 30000);
+  }
+  function offer() {
+    const worker = registration.waiting;
+    if (!worker || !registration.active || worker === offered) return;
+    hide();
+    offered = worker;
+    show();
+  }
+  function trackInstallation() {
+    const worker = registration.installing;
+    worker?.addEventListener("statechange", () => {
+      if (worker.state === "installed") offer();
+    });
+  }
+  notice.querySelector("[data-update-close]")?.addEventListener("click", hide);
+  notice.querySelector("[data-update-later]")?.addEventListener("click", () => {
+    hide();
+    timer = window.setTimeout(show, 15 * 60 * 1000);
+  });
+  notice.querySelector("[data-update-now]")?.addEventListener("click", () => {
+    hide();
+    if (!offered || offered !== registration.waiting) return;
+    activating = true;
+    offered.postMessage({ type: "ACTIVATE_UPDATE" });
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    hide();
+    if (activating) window.location.reload();
+  });
+  registration.addEventListener("updatefound", trackInstallation);
+  trackInstallation();
+  offer();
+}
+
 if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
-    .then(() => {
+    .then((registration) => {
+      watchUpdates(registration);
       if (navigator.onLine) refreshPublicCache();
     })
     .catch((error: unknown) => {

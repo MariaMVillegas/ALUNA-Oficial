@@ -46,7 +46,7 @@
   min-inline-size: 0;
 }
 
-.student-questionnaire-intro h2,
+.student-questionnaire-intro h1,
 .student-questionnaire-heading h2,
 .student-questionnaire-summary h3 {
   font-family: var(--font-title);
@@ -56,7 +56,7 @@
   overflow-wrap: anywhere;
 }
 
-.student-questionnaire-intro h2 { font-size: clamp(1.75rem, 3.4vw, 2.65rem); }
+.student-questionnaire-intro h1 { font-size: clamp(1.75rem, 3.4vw, 2.65rem); }
 .student-questionnaire-intro p { margin-block-start: .4rem; }
 .student-questionnaire-intro p + p,
 .student-questionnaire-heading p,
@@ -287,8 +287,10 @@ html[data-appearance="high"] .student-questionnaire-progress-track { background:
 }
 
 @media (max-width: 42rem) {
-  .student-questionnaire-hero { grid-template-columns: minmax(0, 1fr); }
-  .student-questionnaire-hero img { max-width: 16rem; justify-self: center; }
+  .student-questionnaire-hero { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: .85rem; }
+  .student-questionnaire-intro { gap: .55rem; }
+  .student-questionnaire-intro h1 { font-size: 1.4rem; }
+  .student-questionnaire-hero img { max-width: 9rem; justify-self: center; }
   .student-questionnaire-filters label { flex: 1 1 100%; }
   .student-questionnaire-catalog { grid-template-columns: auto minmax(0, 1fr); }
   .student-questionnaire-catalog > button {

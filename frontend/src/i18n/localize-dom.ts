@@ -1,6 +1,6 @@
 import { translate, type Language } from "./index";
 
-const attributes = ["aria-label", "placeholder", "title", "alt"];
+const attributes = ["aria-label", "placeholder", "title", "alt", "data-tooltip"];
 const translatable = attributes.map((name) => `[${name}]`).join(",");
 const skip = "script, style, template, textarea, [translate='no'], [data-i18n-pending], astro-island[ssr]";
 
@@ -20,6 +20,12 @@ export function createLocalizer() {
 
     const greeting = source.match(/^(Bienvenido\/a)(, .+)$/);
     if (greeting) return translate(greeting[1], language) + greeting[2];
+    const edit = source.match(/^Editar a (.+)$/);
+    if (edit) return `${translate("Editar a", language)} ${edit[1]}`;
+    const numbered = source.match(/^(Pregunta|Opción) (\d+)$/);
+    if (numbered) return `${translate(numbered[1], language)} ${numbered[2]}`;
+    const digit = source.match(/^Dígito (\d+) de (\d+)$/);
+    if (digit) return `${translate("Dígito", language)} ${digit[1]} / ${digit[2]}`;
     const count = source.match(/^(\d+ )(secci[oó]n(?:es)? encontrada(?:s)?\.|resultados?)(\.?)$/);
     if (count) return count[1] + translate(count[2], language) + count[3];
     if (source.trim() === "· Borrador") return source.replace("Borrador", translate("Borrador", language));

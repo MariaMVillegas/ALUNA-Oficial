@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { accountService } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
 import type { Role, User } from "../domain/models";
-import { Panel, Field, Feedback, Empty, Confirm, Pagination, StatusBadge } from "./ui";
+import { Panel, Field, Feedback, Empty, Confirm, Pagination, StatusBadge, useEditorGuard } from "./ui";
 import {
   CheckCircle2,
   Mail,
@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 export function Accounts({ role }: { role: Role }) {
   const professional = role === "professional";
+  const guard = useEditorGuard();
+  const cancel = () => guard.leave(() => { setShow(false); setEditing(null); });
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -118,14 +120,14 @@ export function Accounts({ role }: { role: Role }) {
           Icon: UsersRound,
         };
   return (
-    <Panel title={copy.title} className={`account-manager account-manager-${role}`}>
+    <Panel title={copy.title} heading="h1" className={`account-manager account-manager-${role}`}>
       <div className="account-manager-intro">
         <span className="account-manager-heading-icon" aria-hidden="true"><copy.Icon size={24} /></span>
         <p>{copy.description}</p>
       </div>
       <Feedback state={list} />
       <Feedback state={action} />
-      <div className="account-stats" aria-label="Resumen de cuentas">
+      <div className="account-stats" role="group" aria-label="Resumen de cuentas">
         <div className="account-stat account-stat-total">
           <span aria-hidden="true"><UsersRound size={20} /></span>
           <div><strong>{list.data?.total ?? 0}</strong><small>Total</small></div>
@@ -146,8 +148,9 @@ export function Accounts({ role }: { role: Role }) {
       <div className="account-toolbar">
         <button className="aluna-button-primary"
           onClick={() => {
+            if (show) return cancel();
             setEditing(null);
-            setShow(!show);
+            setShow(true);
           }}
           aria-expanded={show && !editing}
         >
@@ -158,8 +161,8 @@ export function Accounts({ role }: { role: Role }) {
           <Search size={18} aria-hidden="true" />
           <input
             className="live-input"
-            placeholder="Buscar por nombre, correo o credencial"
-            aria-label="Buscar cuenta"
+            placeholder={professional ? "Nombre, correo o credencial" : "Nombre o correo"}
+            aria-label={professional ? "Buscar por nombre, correo o credencial" : "Buscar por nombre o correo"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -177,11 +180,12 @@ export function Accounts({ role }: { role: Role }) {
             <option value="all">Todos los estados</option>
             <option value="true">Activos</option>
             <option value="false">Inactivos</option>
+            <option value="emailPending">Correo pendiente</option>
           </select>
         </label>
       </div>
       {show && (
-        <form className="account-form" key={editing?.id || "new"} onSubmit={save}>
+        <form ref={guard.ref} className="account-form scroll-mt-24" key={editing?.id || "new"} onSubmit={save}>
           <div className="account-form-heading">
             <span aria-hidden="true">{editing ? <Pencil size={20} /> : <UserRoundPlus size={20} />}</span>
             <div>
@@ -240,22 +244,22 @@ export function Accounts({ role }: { role: Role }) {
           )}
           <div className="live-actions">
             <button className="aluna-button-primary" disabled={action.busy}><CheckCircle2 size={18} aria-hidden="true" />{action.busy ? "Procesando…" : professional && !editing ? "Crear y enviar invitación" : "Guardar cambios"}</button>
-            <button type="button" className="account-button-neutral" onClick={() => { setShow(false); setEditing(null); }}>
+            <button type="button" className="account-button-neutral" onClick={cancel}>
               <X size={18} aria-hidden="true" />
               Cancelar
             </button>
           </div>
         </form>
       )}
-      <div className="live-scroll" role="region" aria-label="Tabla de usuarios desplazable" tabIndex={0}>
-        <table>
+      <div className="live-scroll" role="region" aria-label={copy.title} tabIndex={0}>
+        <table aria-label={copy.title}>
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Correo</th>
-              {professional && <th>Credenciales</th>}
-              <th>Estado</th>
-              <th>Acciones</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Correo</th>
+              {professional && <th scope="col">Credenciales</th>}
+              <th scope="col">Estado</th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -290,8 +294,8 @@ export function Accounts({ role }: { role: Role }) {
                     <button
                       className="account-button-edit"
                       onClick={() => {
-                        setEditing(u);
-                        setShow(true);
+                        if (show && editing?.id === u.id) return guard.focus();
+                        guard.leave(() => { setEditing(u); setShow(true); });
                       }}
                     >
                       <Pencil size={17} aria-hidden="true" />
@@ -314,6 +318,7 @@ export function Accounts({ role }: { role: Role }) {
       <Empty items={list.data ? rows : null} message="No hay cuentas que coincidan con esta búsqueda y filtro." />
       {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
       <button className="account-refresh" onClick={() => list.reload({ feedback: true })}><RefreshCw size={17} aria-hidden="true" />Actualizar lista</button>
+      {guard.dialog}
       {confirm && (
         <Confirm
           busy={action.busy}
