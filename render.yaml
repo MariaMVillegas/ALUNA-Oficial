@@ -33,6 +33,14 @@ services:
         value: /etc/secrets/ca.pem
       - key: EMAIL_OTP_SECRET
         generateValue: true
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: GMAIL_USER
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

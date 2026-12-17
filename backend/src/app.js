@@ -8,6 +8,7 @@ import { router } from "./presentation/routes.js";
 import { pool } from "./infrastructure/database.js";
 import { storyAudioDirectory } from "./infrastructure/story-audio.js";
 export const app = express();
+app.set("trust proxy", 1);
 const origin = process.env.FRONTEND_URL || "http://localhost:4321";
 app.disable("x-powered-by");
 app.use(helmet());

@@ -6,6 +6,7 @@ import { repo } from "../src/infrastructure/repository.js";
 import { auth } from "../src/application/auth-service.js";
 
 test("CORS permite el frontend configurado y logout limpia la cookie", async () => {
+  assert.equal(app.get("trust proxy"), 1);
   const origin = process.env.FRONTEND_URL || "http://localhost:4321";
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -65,6 +66,26 @@ test("CORS permite el frontend configurado y logout limpia la cookie", async () 
     });
     assert.equal(invalid.status, 400);
     assert.ok((await invalid.json()).error);
+
+    const savedConsoleError = console.error;
+    const proxyWarnings = [];
+    console.error = (...args) => proxyWarnings.push(args.join(" "));
+    try {
+      const forwarded = await fetch(`${base}/auth/register`, {
+        method: "POST",
+        headers: {
+          Origin: origin,
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "198.51.100.23",
+        },
+        body: JSON.stringify({}),
+      });
+      assert.equal(forwarded.status, 400);
+      assert.ok(!(await forwarded.json()).data);
+      assert.doesNotMatch(proxyWarnings.join(" "), /ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/);
+    } finally {
+      console.error = savedConsoleError;
+    }
 
     const originalCurrentForUnknownRoute = auth.current;
     auth.current = async () => ({ id: "student", role: "student" });
