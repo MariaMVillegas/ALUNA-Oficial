@@ -97,6 +97,11 @@ function InteractionShell({ children }: { children: ReactNode }) {
                 No compartimos contenido sensible en notificaciones y puedes
                 revisar o actualizar tus preferencias desde tu cuenta.
               </div>
+              {dialog === "privacy" && (
+                <a href="/privacidad" className="font-bold text-primary-deep underline">
+                  Leer la política de privacidad completa
+                </a>
+              )}
               {dialog === "terms" && (
                 <div>
                   El contenido de orientación no constituye un diagnóstico. El

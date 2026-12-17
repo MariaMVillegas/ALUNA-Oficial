@@ -1,0 +1,195 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Política de privacidad | ALUNA">
+  <div class="min-h-screen bg-page text-ink">
+    <header class="border-b border-line bg-surface">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
+        <a href="/" class="font-title text-xl font-bold text-ink no-underline" aria-label="ALUNA, página principal">aluna</a>
+        <a href="/" class="aluna-button-primary">Volver a ALUNA</a>
+      </div>
+    </header>
+
+    <main id="privacy-policy" class="mx-auto max-w-4xl px-5 pb-16 pt-10 md:px-8 md:pt-14">
+      <p class="mb-2 text-sm font-bold uppercase text-primary">ALUNA · Transparencia y privacidad</p>
+      <h1 class="font-title text-3xl font-bold leading-tight text-ink md:text-4xl">Política de privacidad</h1>
+      <p class="mt-3 text-sm text-muted">Última actualización: 17 de diciembre de 2026</p>
+      <p class="mt-6 max-w-3xl text-base leading-7 text-muted">
+        Esta política explica qué información trata ALUNA, para qué se utiliza,
+        quién puede acceder a ella y cómo se protege al usar la plataforma de
+        bienestar y acompañamiento.
+      </p>
+
+      <div class="mt-9 space-y-8">
+        <section aria-labelledby="responsable">
+          <h2 id="responsable" class="font-title text-xl font-bold">1. Responsable y consultas</h2>
+          <p class="mt-2 leading-7 text-muted">
+            La entidad o institución que administra tu espacio ALUNA es responsable
+            de decidir los fines del tratamiento de los datos de sus cuentas. El
+            equipo de ALUNA opera la plataforma y aplica los permisos asociados a
+            cada rol. Para ejercer derechos, corregir datos o realizar una consulta
+            de privacidad, contacta al administrador de ALUNA de tu institución,
+            que podrá identificar a la entidad responsable y el canal de atención
+            correspondiente.
+          </p>
+        </section>
+
+        <section aria-labelledby="datos">
+          <h2 id="datos" class="font-title text-xl font-bold">2. Información que tratamos</h2>
+          <ul class="mt-2 list-disc space-y-2 pl-6 leading-7 text-muted">
+            <li><strong class="text-ink">Cuenta e identidad:</strong> nombre, correo electrónico, teléfono, rol, estado de la cuenta, fecha de creación y aceptación de términos.</li>
+            <li><strong class="text-ink">Información profesional:</strong> especialidad, colegiatura y, si se proporciona, descripción, formación, experiencia, áreas de atención y fotografía.</li>
+            <li><strong class="text-ink">Acceso y seguridad:</strong> contraseña transformada en un hash no reversible, sesiones, códigos y tokens de verificación o recuperación almacenados protegidos, sus vencimientos e intentos.</li>
+            <li><strong class="text-ink">Bienestar:</strong> registros de ánimo, notas que la persona decida escribir, actividades realizadas y respuestas a cuestionarios.</li>
+            <li><strong class="text-ink">Atención:</strong> horarios, citas, motivo indicado, modalidad y notas o siguientes pasos registrados por el profesional que brinda la atención.</li>
+            <li><strong class="text-ink">Comunidad y contenido:</strong> publicaciones, comentarios, reacciones, favoritos, reportes de contenido y materiales como recursos o cuentos.</li>
+            <li><strong class="text-ink">Operación y auditoría:</strong> acciones necesarias para administrar cuentas, permisos, moderación, notificaciones y seguridad de la plataforma.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="finalidades">
+          <h2 id="finalidades" class="font-title text-xl font-bold">3. Usos de la información</h2>
+          <p class="mt-2 leading-7 text-muted">Usamos la información para:</p>
+          <ul class="mt-2 list-disc space-y-2 pl-6 leading-7 text-muted">
+            <li>crear y administrar cuentas, autenticar a las personas y permitir el acceso según su rol;</li>
+            <li>registrar preferencias, actividades y respuestas de bienestar solicitadas por la persona;</li>
+            <li>gestionar citas y permitir que el profesional autorizado atienda a la persona;</li>
+            <li>operar cuestionarios, registrar las autorizaciones de acceso y permitir su revisión dentro del alcance concedido;</li>
+            <li>publicar y moderar contenido comunitario, procesar reportes y enviar notificaciones operativas;</li>
+            <li>prevenir accesos no autorizados, mantener la plataforma y cumplir obligaciones aplicables.</li>
+          </ul>
+          <p class="mt-3 leading-7 text-muted">
+            Los cuestionarios de bienestar no constituyen un diagnóstico ni
+            sustituyen la atención profesional. La información de bienestar solo
+            se comparte con profesionales autorizados conforme al rol, las
+            asignaciones y las autorizaciones registradas. La persona puede
+            revocar una autorización de cuestionario desde las funciones
+            disponibles en ALUNA.
+          </p>
+        </section>
+
+        <section aria-labelledby="correo">
+          <h2 id="correo" class="font-title text-xl font-bold">4. Correos enviados mediante Gmail API</h2>
+          <p class="mt-2 leading-7 text-muted">
+            ALUNA utiliza Gmail API mediante OAuth 2.0 exclusivamente para enviar
+            correos operativos desde la cuenta Gmail configurada por la entidad
+            administradora: códigos y enlaces de verificación o activación,
+            invitaciones de cuentas y enlaces para restablecer el acceso. El correo
+            contiene únicamente la información necesaria para completar esa
+            acción, como la dirección destinataria, un código temporal o un enlace
+            protegido.
+          </p>
+          <p class="mt-3 leading-7 text-muted">
+            ALUNA no utiliza Gmail API para leer, buscar, descargar ni modificar
+            mensajes de la bandeja de entrada, contactos o archivos de Google
+            Drive. La integración solicita el alcance de envío de correo
+            (<code class="rounded bg-lavender px-1.5 py-0.5 text-sm text-primary-deep">gmail.send</code>).
+            Google procesa la solicitud y el mensaje para prestar el servicio de
+            correo conforme a sus propias condiciones y política de privacidad.
+            Las credenciales OAuth se configuran como secretos del servicio y no
+            se muestran a usuarios ni se incluyen en el contenido de los mensajes.
+          </p>
+        </section>
+
+        <section aria-labelledby="visibilidad">
+          <h2 id="visibilidad" class="font-title text-xl font-bold">5. Visibilidad y divulgación</h2>
+          <p class="mt-2 leading-7 text-muted">
+            ALUNA no vende datos personales ni utiliza las respuestas de bienestar
+            para publicidad. El acceso interno se limita a las funciones de cada
+            rol. Las respuestas compartidas se muestran a profesionales dentro
+            del alcance autorizado; los formularios profesionales conservan el
+            acceso de su creador de acuerdo con las reglas de ALUNA.
+          </p>
+          <p class="mt-3 leading-7 text-muted">
+            Las publicaciones y comentarios que se aprueban para el muro pueden
+            ser visibles para otras personas usuarias. El muro no muestra el
+            nombre de la cuenta junto a la publicación, pero el texto que escribas
+            podría identificarte si incluyes datos personales. No publiques en el
+            muro información que no quieras compartir.
+          </p>
+          <p class="mt-3 leading-7 text-muted">
+            Para operar el servicio, los datos pueden ser procesados por los
+            proveedores técnicos configurados: alojamiento de la aplicación,
+            base de datos y entrega de correo. Estos proveedores reciben solo la
+            información necesaria para prestar su función y aplican sus propias
+            condiciones de servicio y privacidad.
+          </p>
+        </section>
+
+        <section aria-labelledby="retencion">
+          <h2 id="retencion" class="font-title text-xl font-bold">6. Conservación</h2>
+          <p class="mt-2 leading-7 text-muted">
+            Conservamos la información mientras la cuenta y las funciones
+            relacionadas estén activas o sea necesaria para prestar, proteger y
+            administrar el servicio, atender solicitudes o cumplir obligaciones
+            aplicables. Los códigos de verificación tienen vencimiento limitado;
+            los enlaces de recuperación también caducan. Las sesiones expiran
+            según la opción de inicio de sesión elegida. Los registros de auditoría
+            y los datos vinculados a citas o cuestionarios pueden conservarse
+            mientras sean necesarios para la operación o las obligaciones de la
+            institución.
+          </p>
+          <p class="mt-3 leading-7 text-muted">
+            La eliminación de una cuenta puede estar sujeta a dependencias o
+            requisitos de conservación. Solicita información sobre el plazo y la
+            eliminación aplicable al administrador de tu institución.
+          </p>
+        </section>
+
+        <section aria-labelledby="seguridad">
+          <h2 id="seguridad" class="font-title text-xl font-bold">7. Seguridad</h2>
+          <p class="mt-2 leading-7 text-muted">
+            ALUNA utiliza conexiones HTTPS, cookies de sesión protegidas en
+            producción, contraseñas almacenadas como hashes y controles de acceso
+            por rol. Los códigos y tokens de verificación se protegen antes de
+            almacenarse; las solicitudes de autenticación y verificación tienen
+            límites de uso. La base de datos se conecta con cifrado TLS cuando así
+            está configurado. Ningún sistema conectado a Internet puede garantizar
+            riesgo cero; si sospechas que una cuenta está comprometida, avisa al
+            administrador de tu institución.
+          </p>
+        </section>
+
+        <section aria-labelledby="local">
+          <h2 id="local" class="font-title text-xl font-bold">8. Almacenamiento en tu dispositivo</h2>
+          <p class="mt-2 leading-7 text-muted">
+            El navegador puede guardar preferencias de accesibilidad y apariencia
+            localmente. Para que los favoritos puedan sincronizarse tras una
+            interrupción de conexión, ALUNA puede conservar temporalmente cambios
+            pendientes en IndexedDB, particionados con una clave derivada de la
+            cuenta. Se sincronizan cuando vuelve la conexión. La caché offline del
+            Service Worker se limita al shell y a recursos públicos; no almacena
+            respuestas privadas de cuenta ni las utiliza para sincronización.
+          </p>
+        </section>
+
+        <section aria-labelledby="derechos">
+          <h2 id="derechos" class="font-title text-xl font-bold">9. Tus opciones y derechos</h2>
+          <p class="mt-2 leading-7 text-muted">
+            Puedes revisar y actualizar los datos disponibles desde la cuenta,
+            solicitar correcciones o eliminación al administrador institucional,
+            retirar autorizaciones de cuestionarios desde ALUNA y ajustar o borrar
+            los datos locales del navegador. La entidad responsable atenderá las
+            solicitudes conforme a la normativa aplicable y a sus obligaciones de
+            conservación.
+          </p>
+        </section>
+
+        <section aria-labelledby="cambios">
+          <h2 id="cambios" class="font-title text-xl font-bold">10. Cambios en esta política</h2>
+          <p class="mt-2 leading-7 text-muted">
+            Si cambian las funciones o las prácticas de tratamiento, se actualizará
+            esta página y se indicará la fecha de revisión. Cuando corresponda,
+            ALUNA o la institución informará de los cambios por los canales
+            disponibles.
+          </p>
+        </section>
+      </div>
+
+      <footer class="mt-12 border-t border-line pt-6 text-sm text-muted">
+        <a href="/" class="font-bold text-primary-deep">Volver a la página principal de ALUNA</a>
+      </footer>
+    </main>
+  </div>
+</Layout>
