@@ -66,6 +66,8 @@ import {
 type PublicView = "landing" | "login" | "register" | "recover";
 type Dialog = "privacy" | "terms" | null;
 
+import { QuestionnaireExitContext, type QuestionnaireExit } from "./ui";
+
 const RolePage = lazy(() => import("./RolePage").then((module) => ({ default: module.RolePage })));
 const SearchResults = lazy(() => import("./SearchResults").then((module) => ({ default: module.SearchResults })));
 const ResetPassword = lazy(() => import("./Profile").then((module) => ({ default: module.ResetPassword })));
@@ -387,7 +389,8 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
               </Button>
               <Button
                 size="sm"
-                className="btn-primary"
+                color="light"
+                className="btn-secondary"
                 onClick={() => {
                   closeMobileMenu();
                   go?.("register");
@@ -919,6 +922,11 @@ function Workspace({
   const [desktopNav, setDesktopNav] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   const [profileMenu, setProfileMenu] = useState(false);
   const main = useRef<HTMLElement>(null);
+  const questionnaireExit = useRef<QuestionnaireExit | null>(null);
+  function leavePage(next: () => void) {
+    if (questionnaireExit.current) questionnaireExit.current(next);
+    else next();
+  }
   useEffect(() => {
     if (!resourcesRequested) return;
     setQuery("");
@@ -987,24 +995,26 @@ function Workspace({
       const request = (event as CustomEvent<SearchRequest>).detail;
       if (!request?.query?.trim()) return;
       if (request.section && !available.includes(request.section)) return;
-      setQuery(request.query);
-      setPage(request.section ?? "Búsqueda");
-      setMobileNav(false);
-      setProfileMenu(false);
-      main.current?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
+      leavePage(() => {
+        setQuery(request.query);
+        setPage(request.section ?? "Búsqueda");
+        setMobileNav(false);
+        setProfileMenu(false);
+        main.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      });
     };
     window.addEventListener("aluna:search", searchContent);
     return () => window.removeEventListener("aluna:search", searchContent);
   }, [nav, footerNav]);
   const activePage = page === "Cuestionario inicial" || page.startsWith("Cuestionarios:") ? "Cuestionarios" : page === "Cuestionario" || page === "Actividades" ? "Bienestar" : page;
-  const go = (target: string) => {
+  const go = (target: string) => leavePage(() => {
     setPage(target);
     setMobileNav(false);
     setProfileMenu(false);
     requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
     window.scrollTo(0, 0);
-  };
+  });
   const renderLink = ([label, Icon]: readonly [string, typeof Home]) => (
     <Button
       key={label}
@@ -1046,7 +1056,7 @@ function Workspace({
         </nav>
         <div className="space-y-1 border-t border-line pt-4">
           {footerNav.map(renderLink)}
-          <Button color="light" className="side-link" onClick={logout}>
+          <Button color="light" className="side-link" onClick={() => leavePage(logout)}>
             <LogOut size={18} /> Cerrar sesión
           </Button>
         </div>
@@ -1132,7 +1142,7 @@ function Workspace({
                     color="light"
                     size="sm"
                     className="side-link"
-                    onClick={logout}
+                    onClick={() => leavePage(logout)}
                   >
                     <LogOut size={16} /> Cerrar sesión
                   </Button>
@@ -1142,14 +1152,16 @@ function Workspace({
           </div>
         </header>
         <main className="workspace" aria-label={activePage} ref={main} tabIndex={-1}>
-          <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={onVisitLanding}>
+          <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={() => leavePage(onVisitLanding)}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
           {page === "Búsqueda" ? (
             <Suspense fallback={null}><SearchResults query={query} /></Suspense>
           ) : (
             <Suspense fallback={null}>
-              <RolePage role={role} page={page} navigate={go} />
+              <QuestionnaireExitContext.Provider value={questionnaireExit}>
+                <RolePage role={role} page={page} navigate={go} />
+              </QuestionnaireExitContext.Provider>
             </Suspense>
           )}
         </main>

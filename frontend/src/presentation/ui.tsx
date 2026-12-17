@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
 export type UiState = "ideal" | "empty" | "loading" | "error" | "partial";
@@ -262,8 +262,12 @@ export function useEditorGuard() {
   return { ref, focus, leave, dialog };
 }
 
+export type QuestionnaireExit = (next: () => void) => void;
+export const QuestionnaireExitContext = createContext<RefObject<QuestionnaireExit | null> | null>(null);
+
 export function Confirm({
   message,
+  extraAction,
   cancelLabel = "Cancelar",
   confirmLabel = "Confirmar",
   onConfirm,
@@ -272,6 +276,7 @@ export function Confirm({
   error,
 }: {
   message: string;
+  extraAction?: ReactNode;
   cancelLabel?: string;
   confirmLabel?: string;
   onConfirm: () => void;
@@ -322,6 +327,7 @@ export function Confirm({
         <button type="button" onClick={onConfirm} disabled={busy}>
           {confirmLabel}
         </button>
+        {extraAction}
       </div>
     </dialog>
   );

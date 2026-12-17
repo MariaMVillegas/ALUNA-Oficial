@@ -13,7 +13,10 @@ import "./student-appointments.css";
 const weekday = new Intl.DateTimeFormat("es-PE", { weekday: "short", timeZone: "America/Lima" });
 const bookingSteps = ["Profesional", "Horario", "Confirmación"] as const;
 
-function Booking({ slots, action, refresh, goUpcoming, onProfileView }: {
+type BookingReceipt = { name: string; schedule: string; modality: string };
+
+function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }: {
+  onBooked: (receipt: BookingReceipt) => void;
   slots: ReturnType<typeof useLoad<Row[]>>;
   action: ReturnType<typeof useAction>;
   refresh: () => Promise<void>;
@@ -95,6 +98,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView }: {
     const data = new FormData(event.currentTarget);
     void action.run(async () => {
       await dataService.add("appointments", { slot_id: selection.id, motive: data.get("motive") });
+      onBooked({ name: person.name, schedule: dateLabel(selection.starts_at), modality: selection.modality });
       setSlot("");
       setDay("");
       setMotive("");
@@ -225,7 +229,8 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView }: {
               </option>)}
             </select>
           </Field>
-          <Field label="Motivo de la cita"><input name="motive" value={motive} onChange={(event) => setMotive(event.target.value)} maxLength={500} required /></Field>
+          <Field label="Motivo de la cita"><input name="motive" aria-describedby="motive-help" value={motive} onChange={(event) => setMotive(event.target.value)} maxLength={500} required /></Field>
+          <p id="motive-help" className="text-sm text-muted">Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.</p>
           <div className="booking-actions">
             <button type="button" className="booking-secondary" onClick={() => move(0)}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
             <button className="aluna-button-primary" disabled={!person || !selection || slots.loading}>Continuar a confirmación <ArrowRight size={16} aria-hidden="true" /></button>
@@ -333,6 +338,7 @@ export function Appointments({
     [selected, setSelected] = useState<string | null>(null);
   const tabs = useRef<TabsRef>(null);
   const [viewingProfile, setViewingProfile] = useState(false);
+  const [receipt, setReceipt] = useState<BookingReceipt>();
   const tabRegion = useRef<HTMLDivElement>(null);
   const isStudent = role === "student" && !care;
   const rows = list.data?.items ?? [];
@@ -386,7 +392,14 @@ export function Appointments({
         <p>{role === "student" ? "Encuentra un horario y consulta tus próximas citas." : "Gestiona tu disponibilidad y las sesiones programadas."}</p>
         </div>
       </header>}
-      <Feedback state={action} />
+      {isStudent && receipt && action.notice === "Cita reservada." ? (
+        <div className="live-success flex-col break-words" role="status">
+          <strong>Cita reservada.</strong>
+          <p>Has dado un paso importante para cuidar tu bienestar.</p>
+          <p><span translate="no">{receipt.name}</span> · {receipt.schedule} · {receipt.modality}</p>
+          <p>Puedes consultar los detalles en Mis citas.</p>
+        </div>
+      ) : <Feedback state={action} />}
       <div className="live-actions">
         <Field label="Buscar cita">
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -415,7 +428,7 @@ export function Appointments({
       }}>
         <Tabs aria-label="Vistas de mis citas" variant="underline" ref={tabs}>
           <TabItem active title="Reservar cita" icon={CalendarPlus}>
-            <Booking slots={slots} action={action} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
+            <Booking slots={slots} action={action} onBooked={setReceipt} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
               await Promise.all([list.reload(), slots.reload()]);
             }} />
           </TabItem>

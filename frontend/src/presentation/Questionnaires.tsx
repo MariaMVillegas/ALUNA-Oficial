@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Card, Checkbox, ListGroup, Progress, Radio, Select } from "flowbite-react";
 import { ArrowLeft, ArrowRight, Brain, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Clock3, House, LayoutGrid, LockKeyhole, Play, UsersRound, type LucideIcon } from "lucide-react";
 import {
@@ -6,7 +6,7 @@ import {
 } from "../application/evaluations";
 import { useAction, useLoad } from "../application/hooks";
 import { dateLabel, questions as originalQuestions } from "../domain/models";
-import { Panel, Feedback, Confirm, StatusBadge } from "./ui";
+import { Panel, Feedback, Confirm, StatusBadge, QuestionnaireExitContext } from "./ui";
 import { parseDateTime } from "../i18n/formats";
 import "./student-questionnaires.css";
 
@@ -114,9 +114,12 @@ function QuestionnaireEmpty({ icon: Icon, children }: { icon: LucideIcon; childr
   </div>;
 }
 
-function Wizard({ item, close, reload }: { item: Submission; close: () => void; reload: () => Promise<void> }) {
+function Wizard({ item, close, reload, navigate }: { item: Submission; close: () => void; reload: () => Promise<void>; navigate: (page: string) => void }) {
   const questions = getQuestions(item);
   const [answers, setAnswers] = useState(() => fromJSON(item.answers));
+  const [savedAnswers, setSavedAnswers] = useState(answers);
+  const [destination, setDestination] = useState<() => void>();
+  const exitGuard = useContext(QuestionnaireExitContext);
   const [step, setStep] = useState(() => Math.max(0, answers.findIndex((value) => value === null)));
   const [revision, setRevision] = useState(item.revision);
   const [confirm, setConfirm] = useState(false);
@@ -129,21 +132,49 @@ function Wizard({ item, close, reload }: { item: Submission; close: () => void; 
   const answered = answers.filter((value) => value !== null).length;
   const finishedRequired = questions.every((q, i) => q.required === false || answers[i] !== null);
   const general = !item.creator_name;
+  const dirty = !finished && JSON.stringify(answers) !== JSON.stringify(savedAnswers);
+  const blocked = step === questions.length - 1 ? !finishedRequired : current.required !== false && answers[step] === null;
+  function leave(next: () => void) {
+    if (action.busy) return;
+    if (dirty) setDestination(() => next);
+    else next();
+  }
+  function returnToHistory() {
+    void reload();
+    close();
+  }
+  useLayoutEffect(() => {
+    if (!exitGuard || finished) return;
+    exitGuard.current = (next) => leave(() => { returnToHistory(); next(); });
+    return () => { exitGuard.current = null; };
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const save = async (finish: boolean, next?: number) => {
     const ok = await action.run(async () => {
       const result = await service.save(item.id, { answers, revision, finish, ...(!general && finish ? { shareResponses: consent } : {}) });
       setRevision(result.revision);
+      setSavedAnswers(answers);
       if (finish) {
         setConfirm(false);
         setFinished(true);
       } else if (next !== undefined) setStep(next);
     }, finish ? "Evaluación enviada." : "Avance guardado.");
     if (ok && finish) await reload();
+    return ok;
   };
   if (finished) return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
-    <QuestionnaireHeading icon={CircleCheck} title="Evaluación completada" />
+    <QuestionnaireHeading icon={CircleCheck} title="Gracias por dedicarte este momento" />
     <Alert color="success" className="student-questionnaire-success" role="status">Tu evaluación quedó registrada. Puedes consultarla en tu historial.</Alert>
     <Button type="button" className="student-questionnaire-primary" onClick={close}>Volver al historial</Button>
+    <Button type="button" className="student-questionnaire-secondary" onClick={() => navigate("Recursos")}>Explorar recursos de bienestar</Button>
   </Card>;
   return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
     <QuestionnaireHeading icon={ClipboardList} title={evaluationTitle(item)} />
@@ -155,7 +186,7 @@ function Wizard({ item, close, reload }: { item: Submission; close: () => void; 
         aria-valuenow={answered} aria-valuemin={0} aria-valuemax={questions.length}
         theme={{ base: "student-questionnaire-progress-track", color: { default: "student-questionnaire-progress-fill" } }} />
     </div>
-    <fieldset key={step} className="evaluation-question">
+    <fieldset key={step} className="evaluation-question" disabled={action.busy}>
       <legend tabIndex={-1} ref={prompt}>{current.text} {current.required === false && <small>Opcional</small>}</legend>
       <QuestionControl student name="evaluation-answer" question={current} value={answers[step]} change={(next) => setAnswers(answers.map((value, index) => index === step ? next : value))} />
     </fieldset>
@@ -163,18 +194,27 @@ function Wizard({ item, close, reload }: { item: Submission; close: () => void; 
       <Checkbox className="student-question-choice" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
       <span>Autorizo a <strong>{item.creator_name}</strong> a consultar este envío. Puedo revocar el acceso desde el historial.</span>
     </label>}
+    <p id="question-required" role="status" className="text-sm text-muted empty:sr-only">
+      {blocked && (current.type === "short" || current.type === "long"
+        ? "Escribe una respuesta para continuar." : "Selecciona una respuesta para continuar.")}
+    </p>
     <div className="student-questionnaire-wizard-actions">
       <div>
         <Button type="button" className="student-questionnaire-secondary" disabled={step === 0 || action.busy} onClick={() => setStep(step - 1)}><ArrowLeft aria-hidden="true" />Anterior</Button>
         {step < questions.length - 1
-          ? <Button type="button" className="student-questionnaire-primary" disabled={(current.required !== false && answers[step] === null) || action.busy} onClick={() => void save(false, step + 1)}>Siguiente<ArrowRight aria-hidden="true" /></Button>
-          : <Button type="button" className="student-questionnaire-primary" disabled={!finishedRequired || action.busy} onClick={() => setConfirm(true)}>Finalizar</Button>}
+          ? <Button type="button" className="student-questionnaire-primary" aria-describedby={blocked ? "question-required" : undefined} disabled={blocked || action.busy} onClick={() => void save(false, step + 1)}>Siguiente<ArrowRight aria-hidden="true" /></Button>
+          : <Button type="button" className="student-questionnaire-primary" aria-describedby={blocked ? "question-required" : undefined} disabled={blocked || action.busy} onClick={() => setConfirm(true)}>Finalizar</Button>}
       </div>
       <div>
         <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => void save(false)}>Guardar avance</Button>
-        <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => { void reload(); close(); }}>Volver al historial</Button>
+        <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => leave(returnToHistory)}>Volver al historial</Button>
       </div>
     </div>
+    {destination && <Confirm message="Tienes respuestas sin guardar. ¿Qué deseas hacer?"
+      busy={action.busy} error={action.error} cancelLabel="Seguir respondiendo" confirmLabel="Guardar y salir"
+      onCancel={() => setDestination(undefined)}
+      onConfirm={async () => { if (await save(false)) destination(); }}
+      extraAction={<button type="button" disabled={action.busy} onClick={destination}>Salir sin guardar</button>} />}
     {confirm && <Confirm message={general ? "¿Enviar la evaluación al equipo profesional activo de ALUNA?" : consent ? "¿Enviar la evaluación y compartir sus respuestas con el destinatario indicado?" : "¿Enviar la evaluación sin compartir tus respuestas?"}
       busy={action.busy} error={action.error} onCancel={() => setConfirm(false)} onConfirm={() => void save(true)} />}
   </Card>;
@@ -208,7 +248,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
   const [editing, setEditing] = useState<Submission>();
   const draft = editing ?? (item?.state === "draft" ? item : undefined);
   const close = () => { select(undefined); setEditing(undefined); setShare(false); };
-  if (draft) return <Wizard key={draft.id} item={draft} close={close} reload={async () => { setEditing(draft); await data.reload(); }} />;
+  if (draft) return <Wizard key={draft.id} item={draft} navigate={navigate} close={close} reload={async () => { setEditing(draft); await data.reload(); }} />;
   if (item && result) {
     const active = result.consents.filter((consent) => consent.submission_id === item.id && !consent.revoked_at && !consent.ended_at);
     const audience = item.creator_name || "el equipo profesional activo de Aluna";
