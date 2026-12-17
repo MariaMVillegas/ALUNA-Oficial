@@ -10,6 +10,16 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
 <html lang="es-PE">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      // Restore the surface before the first paint, without a theme transition.
+      try {
+        const appearance = JSON.parse(localStorage.getItem("aluna.accessibility") || "{}")?.appearance;
+        if (["dark", "light", "high", "negative"].includes(appearance)) {
+          document.documentElement.dataset.appearance = appearance;
+          document.documentElement.classList.toggle("theme-dark", appearance === "dark");
+        }
+      } catch { /* Storage may be unavailable. */ }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#7057f5" />
     <meta name="description" content="ALUNA es una plataforma integral de salud mental y acompañamiento para todas las personas." />
@@ -77,4 +87,15 @@ const { title = "ALUNA | Salud mental y acompañamiento" } = Astro.props;
   #pwa-update div { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
   #pwa-update button { padding: .5rem; min-height: 44px; color: var(--color-primary-deep); font-weight: 700; border-radius: .65rem; }
   #pwa-update [data-update-now] { background: var(--color-lavender); }
+  @media (prefers-reduced-motion: no-preference) {
+    #pwa-update {
+      transition: opacity var(--aluna-duration);
+      transition: opacity var(--aluna-duration), display var(--aluna-duration) allow-discrete;
+      transition-timing-function: var(--aluna-curve-enter);
+    }
+    #pwa-update[hidden] { opacity: 0; pointer-events: none; transition-timing-function: var(--aluna-curve-exit); }
+    @starting-style {
+      #pwa-update:not([hidden]) { opacity: 0; }
+    }
+  }
 </style>

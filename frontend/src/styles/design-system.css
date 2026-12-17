@@ -7,7 +7,16 @@
   --aluna-space-6: 3rem;
   --aluna-radius: 1.125rem;
   --aluna-gap: var(--aluna-space-2);
-  --aluna-ease: 180ms ease;
+  --aluna-question-duration: 140ms;
+  --aluna-menu-duration: 160ms;
+  --aluna-duration: 180ms;
+  --aluna-confirm-duration: 240ms;
+  --aluna-spin-duration: 800ms;
+  --aluna-shimmer-duration: 1.4s;
+  --aluna-curve-balanced: cubic-bezier(0.4, 0, 0.2, 1);
+  --aluna-curve-enter: cubic-bezier(0, 0, 0.2, 1);
+  --aluna-curve-exit: cubic-bezier(0.4, 0, 1, 1);
+  --aluna-ease: var(--aluna-duration) var(--aluna-curve-balanced);
   --aluna-shadow: 0 10px 32px rgb(37 60 155 / 6%);
   --aluna-feature-shadow: 0 24px 70px rgb(37 60 155 / 9%);
   --aluna-hero: linear-gradient(135deg, var(--color-surface), #f8f7ff 65%, #eff5ff);
@@ -21,6 +30,31 @@
   --aluna-greeting: linear-gradient(100deg, #2a2a5c, #1f2b55);
 }
 
+@keyframes aluna-enter {
+  from { opacity: 0; }
+}
+@keyframes aluna-menu-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profile-menu, .landing-nav-menu[data-open="true"], .aluna-search .search-results:not([hidden]) {
+    animation: aluna-menu-enter var(--aluna-menu-duration) var(--aluna-curve-enter);
+  }
+  dialog[open], .aluna-policy-modal {
+    animation: aluna-enter var(--aluna-duration) var(--aluna-curve-enter);
+  }
+  .student-questionnaire-wizard .evaluation-question {
+    animation: aluna-enter var(--aluna-question-duration) var(--aluna-curve-enter);
+  }
+  html[data-theme-changing], html[data-theme-changing] body,
+  html[data-theme-changing] :is(#aluna-content, .app-shell, .workspace, .sidebar, .topbar, .public-nav,
+    .soft-card, .live-panel, .auth-shell, .aluna-intro, .dashboard-metric, .rf21-card, .aluna-policy-modal,
+    dialog, fieldset, article, section, header, footer, nav, table, th, td, input, textarea, select,
+    h1, h2, h3, p, a, label, span, svg) {
+    transition: background-color var(--aluna-ease), color var(--aluna-ease), border-color var(--aluna-ease),
+      box-shadow var(--aluna-ease), transform var(--aluna-ease);
+  }
+}
 #aluna-content { color: var(--color-ink); background: var(--color-page); }
 #aluna-content :is(p, h1, h2, h3, small) { overflow-wrap: anywhere; }
 .workspace {
@@ -261,7 +295,7 @@ img.avatar { object-fit: cover; }
 .theme-dark .aluna-skeleton-screen .skeleton-field::after,
 .theme-dark .aluna-skeleton-screen .skeleton-cover::after,
 .theme-dark .aluna-skeleton-screen .skeleton-chart::after {
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 12%), transparent);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 8%), transparent);
 }
 .theme-dark .aluna-skeleton-screen .skeleton-card { box-shadow: none; }
 .theme-dark .aluna-skeleton-screen .skeleton-cover {
@@ -665,7 +699,7 @@ button[data-feedback="success"] { background: #16835c !important; border-color: 
 button[data-feedback="progress"]::after {
   content: ""; display: inline-block; flex: none; width: .8em; height: .8em;
   margin-inline-start: .35em; border-radius: 50%; border: 2px solid currentColor;
-  border-inline-end-color: transparent; animation: aluna-spin .7s linear infinite;
+  border-inline-end-color: transparent; animation: aluna-spin var(--aluna-spin-duration) linear infinite;
 }
 @keyframes aluna-spin { to { transform: rotate(360deg); } }
 button.wall-send[data-wall-state="pending"]::after { display: none; }
@@ -698,7 +732,9 @@ button.wall-send[data-wall-state="pending"]::after { display: none; }
 }
 
 @media (max-width: 63.999rem) {
+  .sidebar.open { transition-timing-function: var(--aluna-curve-enter); }
   .sidebar {
+    transition-timing-function: var(--aluna-curve-exit);
     width: min(16rem, calc(100vw - 3rem));
     max-height: 100dvh;
     overflow-y: auto;

@@ -86,7 +86,7 @@ function InteractionShell({ children }: { children: ReactNode }) {
     <div onClick={handleAction}>
       {children}
       <Modal show={dialog !== null} onClose={() => setDialog(null)}
-        theme={{ content: { inner: "bg-surface text-ink" } }}>
+        theme={{ content: { inner: "aluna-policy-modal bg-surface text-ink" } }}>
         <ModalHeader>
           {dialog === "privacy" ? "Aviso de privacidad" : "Términos de uso"}
         </ModalHeader>
@@ -241,7 +241,9 @@ function MiniTitle({ children }: { children: ReactNode }) {
   return <h3 className="font-title text-lg font-bold">{children}</h3>;
 }
 const scrollToSection = (id: string) =>
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  document.getElementById(id)?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
 
 const resourceItems = [
   {

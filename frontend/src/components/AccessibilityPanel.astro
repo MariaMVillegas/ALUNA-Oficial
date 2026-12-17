@@ -99,12 +99,8 @@ const colorVisionOptions = [
 
 <script>
   import type { Language } from "../i18n";
-
-  async function initializeAccessibility() {
-    const [{ createLocalizer }, { createTabReader }] = await Promise.all([
-      import("../i18n/localize-dom"),
-      import("../scripts/tab-reader"),
-    ]);
+  import { createLocalizer } from "../i18n/localize-dom";
+  import { createTabReader } from "../scripts/tab-reader";
 
   type Appearance = "light" | "dark" | "high" | "negative";
   type Color = (typeof colorModes)[number];
@@ -164,7 +160,16 @@ const colorVisionOptions = [
   let activeTrigger: HTMLButtonElement | null = null;
   let currentLanguage: Language | undefined;
 
-  function applyPreferences() {
+  let themeTimer = 0;
+  function applyPreferences(interactive = false) {
+    if (interactive && root.dataset.appearance !== preferences.appearance
+      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      root.dataset.themeChanging = "";
+      window.clearTimeout(themeTimer);
+      const duration = parseFloat(getComputedStyle(root).getPropertyValue("--aluna-duration"));
+      // Only clean up the transient style. Apply preferences synchronously below.
+      themeTimer = window.setTimeout(() => { delete root.dataset.themeChanging; }, duration);
+    }
     root.dataset.appearance = preferences.appearance;
     root.dataset.colorFilter = preferences.color;
     root.dataset.readingFont = preferences.font;
@@ -240,15 +245,8 @@ const colorVisionOptions = [
       const index = zoomLevels.findIndex((level) => level === preferences.zoom);
       preferences.zoom = zoomLevels[index + Number(textSize)] ?? preferences.zoom;
     } else return;
-    applyPreferences();
+    applyPreferences(true);
   });
 
   applyPreferences();
-  }
-
-  if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(() => { void initializeAccessibility(); }, { timeout: 2500 });
-  } else {
-    globalThis.setTimeout(() => { void initializeAccessibility(); }, 1500);
-  }
 </script>

@@ -242,11 +242,11 @@
 button[data-feedback],
 [role="button"][data-feedback] {
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    background-color var(--aluna-ease),
+    border-color var(--aluna-ease),
+    color var(--aluna-ease),
+    box-shadow var(--aluna-ease),
+    transform var(--aluna-ease);
 }
 
 button[data-feedback="success"],
@@ -394,7 +394,7 @@ textarea {
   border: 2px solid currentColor;
   border-top-color: transparent;
   border-radius: 50%;
-  animation: aluna-session-spin .8s linear infinite;
+  animation: aluna-session-spin var(--aluna-spin-duration) linear infinite;
 }
 
 @keyframes aluna-session-spin {
@@ -512,8 +512,8 @@ textarea {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 70%), transparent);
-  animation: skeleton-shimmer 1.4s infinite;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent);
+  animation: skeleton-shimmer var(--aluna-shimmer-duration) infinite;
   content: "";
 }
 
@@ -551,8 +551,8 @@ textarea {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 70%), transparent);
-  animation: skeleton-shimmer 1.4s infinite;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent);
+  animation: skeleton-shimmer var(--aluna-shimmer-duration) infinite;
   content: "";
 }
 
@@ -927,7 +927,7 @@ textarea {
 
 .feature-card {
   min-height: 250px;
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  transition: transform var(--aluna-ease), box-shadow var(--aluna-ease);
 }
 
 .feature-card:hover {
@@ -1094,7 +1094,7 @@ textarea {
   border-right: 1px solid var(--color-line);
   background: var(--color-surface);
   padding: 24px 18px;
-  transition: transform 180ms ease;
+  transition: transform var(--aluna-ease);
 }
 
 .sidebar.open { transform: translateX(0); }
@@ -1931,7 +1931,7 @@ textarea {
   border: 0 !important;
   border-radius: 18px !important;
   box-shadow: none !important;
-  transition: transform 160ms ease;
+  transition: transform var(--aluna-ease);
 }
 
 .quick-card:hover { transform: translateY(-3px); }
@@ -2498,11 +2498,11 @@ textarea {
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]) {
   transition:
-    background-color 0.18s ease,
-    color 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+    background-color var(--aluna-ease),
+    color var(--aluna-ease),
+    border-color var(--aluna-ease),
+    box-shadow var(--aluna-ease),
+    transform var(--aluna-ease);
 }
 
 /* Estado HOVER */
