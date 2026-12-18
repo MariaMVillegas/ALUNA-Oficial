@@ -1,5 +1,6 @@
 ---
-import { Accessibility, BookOpen, ChevronDown, Circle, Eye, Focus, Keyboard, Minus, Moon, MousePointer2, Palette, Plus, RotateCcw, Sun, Type, X } from "lucide-react";
+import AccessibilityIcon from "./AccessibilityIcon";
+import { BookOpen, ChevronDown, Circle, Eye, Focus, Keyboard, Minus, Moon, MousePointer2, Palette, Plus, RotateCcw, Sun, Type, X } from "lucide-react";
 import ColorVisionFilters from "./ColorVisionFilters.astro";
 
 const colorVisionOptions = [
@@ -20,12 +21,12 @@ const colorVisionOptions = [
   aria-controls="aluna-accessibility"
   aria-expanded="false"
 >
-  <Accessibility aria-hidden="true" />
+  <AccessibilityIcon />
 </button>
 
 <dialog id="aluna-accessibility" class="accessibility-panel" aria-labelledby="accessibility-title">
   <header class="accessibility-heading">
-    <span class="accessibility-icon"><Accessibility aria-hidden="true" /></span>
+    <span class="accessibility-icon"><AccessibilityIcon /></span>
     <h2 id="accessibility-title">Accesibilidad</h2>
   </header>
   <div class="accessibility-controls">

@@ -984,10 +984,11 @@ button.wall-send[data-wall-state="pending"]::after { display: none; }
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--color-line);
-  border-radius: .875rem;
-  background: var(--color-surface);
-  color: var(--color-primary-deep);
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #222;
   cursor: pointer;
 }
 .aluna-accessibility-toggle:hover { background: var(--color-lavender); }

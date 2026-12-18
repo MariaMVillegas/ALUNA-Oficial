@@ -1,3 +1,4 @@
+import AccessibilityIcon from "../components/AccessibilityIcon";
 import type { Role } from "../domain/models";
 import { authService, currentUser, dataService, type EmailChallenge } from "../application/services";
 import { apiAsset, HttpError } from "../infrastructure/http";
@@ -32,7 +33,6 @@ import {
   TextInput,
 } from "flowbite-react";
 import {
-  Accessibility,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -204,7 +204,7 @@ function AccessibilityToggle() {
       aria-controls="aluna-accessibility"
       aria-expanded="false"
     >
-      <Accessibility size={20} aria-hidden="true" />
+      <AccessibilityIcon />
     </button>
   );
 }

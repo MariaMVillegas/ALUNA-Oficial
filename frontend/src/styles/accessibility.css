@@ -13,7 +13,6 @@
   font-display: swap;
 }
 
-.accessibility-trigger,
 .accessibility-heading,
 .accessibility-close {
   background: linear-gradient(135deg, #6048df, #7057f5);
@@ -29,11 +28,13 @@
   place-items: center;
   width: var(--accessibility-trigger-size);
   height: var(--accessibility-trigger-size);
+  background: #fff;
+  color: #222;
+  padding: 0;
   border-radius: 50%;
   box-shadow: var(--aluna-shadow), 0 4px 12px rgb(112 87 245 / 25%);
   cursor: pointer;
 }
-.accessibility-trigger svg { width: 22px; height: 22px; }
 
 .accessibility-icon {
   flex: none;
