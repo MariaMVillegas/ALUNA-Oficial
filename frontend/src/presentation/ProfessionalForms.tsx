@@ -84,7 +84,7 @@ function Builder({ draft, save, busy, editorRef, cancel }: { draft?: Professiona
       <option value="individual">Un usuario específico</option><option value="all">Todos los usuarios activos</option>
     </select></Field>
     {audience === "individual" && <>
-      <Feedback state={students} /><Field label="Buscar usuario"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
+      <Feedback state={students} context="Usuario" /><Field label="Buscar usuario"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
       <Field label="Usuario"><select required value={student} onChange={(e) => setStudent(e.target.value)}><option value="">Selecciona un usuario</option>
         {students.data?.map((s) =>
           <option key={s.id} value={s.id}>{s.name}{s.career ? " · " + s.career : ""}</option>)}
@@ -166,10 +166,10 @@ export function ProfessionalForms() {
     </div>
     <Feedback state={action} />
     {tab === "Respuestas generales" && <>
-      <Feedback state={general} />
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
       <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setGeneralPage(1); }}><option value="">Todos</option>
         {Object.entries(reviewStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field></div>
+      <Feedback state={general} skeleton="responses" />
       <Empty items={general.data ? rows : null} message="No hay respuestas generales autorizadas para este filtro." />
       {!!rows.length && <div className="live-scroll" role="region" aria-label="Respuestas autorizadas desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{rows.map((item) => <tr key={item.consent_id}><td>{item.name}</td><td>{item.career || "—"}</td><td>{evaluationTitle(item)}</td><td>{when(item)}</td>
@@ -178,7 +178,7 @@ export function ProfessionalForms() {
       {general.data && <Pagination page={general.data.page} pages={general.data.pages} total={general.data.total} onChange={setGeneralPage} />}
     </>}
     {tab === "Mis formularios" && <>
-      <Feedback state={myForms} /><Empty items={myForms.data} message="Todavía no has creado formularios." />
+      <Feedback state={myForms} skeleton="records" /><Empty items={myForms.data} message="Todavía no has creado formularios." />
       {myForms.data?.map((item) => <article key={item.id} className="live-row evaluation-history">
         <strong>{item.title}</strong><p>{item.description}</p><small>{dateLabel(item.created_at)} · Versión {item.version}</small>
         <p>{item.audience === "all" ? "Todos los usuarios activos al publicar" : item.target_name ?? "Asignación individual"}</p>
@@ -202,6 +202,7 @@ export function ProfessionalForms() {
         input.publish ? "Formulario publicado y asignado." : "Borrador guardado.")) { setEditing(undefined); setTab("Mis formularios"); }
     }} />}
     {tab === "Respuestas recibidas" && <>
+      <Feedback state={myForms} context="Mis formularios" />
       <Field label="Formulario"><select value={formId} onChange={(e) => { setFormId(e.target.value); setRosterPage(1); }}><option value="">Elige un formulario</option>
         {myForms.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
       {current && <p>Participación: {current.assigned_count ? Math.round(current.responded_count / current.assigned_count * 100) : 0} %</p>}
@@ -211,7 +212,7 @@ export function ProfessionalForms() {
           <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Respondido</option>
         </select></Field>
       </div>
-      <Feedback state={roster} /><Empty items={roster.data?.items ?? null} message="Este formulario todavía no tiene destinatarios." />
+      {formId && <Feedback state={roster} skeleton="recipients" />}<Empty items={roster.data?.items ?? null} message="Este formulario todavía no tiene destinatarios." />
       {!!recipientRows.length && <div className="live-scroll" role="region" aria-label="Destinatarios del formulario desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{recipientRows.map((item, i) => <tr key={i}><td>{item.name}</td><td>{dateLabel(item.assigned_at)}</td>
           <td>{item.submitted_at ? dateLabel(item.submitted_at) : "—"}</td><td>{states[item.response_state]}</td>

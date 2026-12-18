@@ -1,5 +1,13 @@
 {
   "messages": {
+    "El código venció. Pulsa Reenviar código para recibir otro.": "Sanampap pachan tukukunña. Hukta chaskinaykipaq Sanampata watiqmanta kachay nisqata ñit'iy.",
+    "Escribe brevemente el motivo de tu cita.": "Imarayku tupayta munasqaykita pisillata qillqay.",
+    "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.": "Mana t'inkiyta atirqaykuchu. T'inkiyniykita qhaway, watiqmanta ruray.",
+    "No pudimos cargar esta página. Espera un momento y vuelve a intentarlo.": "Kay raphita mana kichayta atirqaykuchu. Asllata suyay hinaspa watiqmanta ruray.",
+    "No hay horarios disponibles. Prueba otra fecha o profesional.": "Mana ch'usaq pachakuna kanchu. Huk p'unchawta utaq huk yachayniyuqta akllay.",
+    "Ya tienes una cita en ese horario. Elige otra hora.": "Chay pachapi tupayniyki kanñam. Huk pachata akllay.",
+    "Ese horario ya no está disponible. Elige otro.": "Chay pacha mana ch'usaqñachu. Hukta akllay.",
+    "No pudimos confirmar la reserva. Revisa Próximas citas antes de volver a intentarlo.": "Tupayta mana takyachiyta atirqaykuchu. Watiqmanta ruranaykipaq ñawpaqta qatiq tupaykunata qhaway.",
     "Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.": "Imamanta rimayta munasqaykita pisillata qillqay. Mana chaypaq kaq willakuykunata kikiykimanta ama quychu.",
     "Has dado un paso importante para cuidar tu bienestar.": "Allin kawsayniykita waqaychanaykipaq ancha chaniyuq ruwayta rurarqanki.",
     "Puedes consultar los detalles en Mis citas.": "Tupayniykunapi aswan willakuykunata qhawayta atinki.",

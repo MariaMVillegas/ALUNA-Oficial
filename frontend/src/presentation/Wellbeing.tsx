@@ -66,7 +66,7 @@ export function Wellbeing({ initialTab = "Ánimo", navigate }: { initialTab?: (t
             </form>}
           </Panel>
           <Panel title="Evolución del ánimo">
-            <Feedback state={moods} />
+            <Feedback state={moods} skeleton="chart" />
             {moods.data && <MoodTrend rows={moods.data} />}
             {!!moods.data?.length && <details><summary>Historial</summary>{moods.data.map((item) => (
               <article className="live-row" key={item.id}>
@@ -79,8 +79,8 @@ export function Wellbeing({ initialTab = "Ánimo", navigate }: { initialTab?: (t
       )}
       {tab === "Actividades" && (
         <Panel title="Actividades">
-          <Feedback state={completed} />
           <p>Marca las actividades que hayas realizado hoy.</p>
+          <Feedback state={completed} skeleton="progress" />
           {completed.data && <div className="wellbeing-progress"><label htmlFor="activity-progress">Actividades realizadas hoy</label><progress id="activity-progress" max={activities.length} value={todayActivities.size} /><span>{todayActivities.size}/{activities.length}</span></div>}
           <div className="wellbeing-activities">
             {activities.map((activity, index) => {

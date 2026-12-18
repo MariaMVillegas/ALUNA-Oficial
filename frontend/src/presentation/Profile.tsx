@@ -1,3 +1,4 @@
+import { SkeletonRows } from "./Skeletons";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { feedbackPreferences, saveFeedbackPreferences } from "../application/feedback";
@@ -48,7 +49,6 @@ export function Notifications() {
   }, [data.data, page]);
   return (
     <Panel title="Notificaciones">
-      <Feedback state={data} />
       <Feedback state={action} />
       <div className="live-actions">
         <Field label="Buscar notificación">
@@ -62,7 +62,8 @@ export function Notifications() {
           </select>
         </Field>
       </div>
-      <Empty items={rows} />
+      <Feedback state={data} skeleton="notifications" />
+      <Empty items={data.data && rows} />
       {rows.map((n) => (
         <article className="live-row notification-row" key={n.id}>
           <span className="aluna-icon-tile"><Bell size={18} aria-hidden="true" /></span>
@@ -105,6 +106,7 @@ export function Audit() {
             </tr>
           </thead>
           <tbody>
+            {data.loading && !data.data && <SkeletonRows columns={3} />}
             {data.data?.map((r) => (
               <tr key={r.id}>
                 <td>{dateLabel(r.created_at)}</td>
@@ -127,7 +129,7 @@ export function ResetPassword({
 }) {
   const action = useAction();
   return (
-    <main className="mx-auto max-w-lg p-8">
+    <main className="auth-page auth-public auth-completion">
       <Panel title="Restablecer contraseña">
         <Feedback state={action} />
         <form

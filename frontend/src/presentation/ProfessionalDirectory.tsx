@@ -1,3 +1,4 @@
+import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, Video } from "lucide-react";
 import { Tabs, TabItem, type TabsRef } from "flowbite-react";
@@ -111,7 +112,7 @@ export function ProfessionalProfile({ person, slots, back, onSelect, photoSrc }:
         </div>
         <aside className="directory-agenda specialist-agenda">
           <h3><CalendarDays size={20} aria-hidden="true" /> Disponibilidad</h3>
-          <Feedback state={slots} />
+          <Feedback state={slots} skeleton="slots" />
           {slots.data && <Empty items={available} message="Este profesional no tiene horarios disponibles por ahora." />}
           {!!modalities.length && <Field label="Modalidad">
             <select value={modality} onChange={(event) => { setModality(event.target.value); setDay(""); setSelected(""); }}>
@@ -189,9 +190,9 @@ export function ProfessionalDirectory({ professionals, slots, onProfile }: {
         </div>
       </details>
     </div>
-    <Feedback state={professionals} />
-    <Feedback state={slots} />
-    {professionals.data && <Empty items={matches} message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
+    <Feedback state={professionals} skeleton="directory" />
+    <Feedback state={slots} context="Disponibilidad" />
+    {professionals.data && (!(availableOnly || modality) || slots.data) && <Empty items={matches} message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
     <div className="directory-grid">
       {matches.map((person) => {
         const schedule = schedules.get(person.id) ?? [];
@@ -206,6 +207,7 @@ export function ProfessionalDirectory({ professionals, slots, onProfile }: {
           {person.professionalDescription && <p className="directory-description directory-description-preview" translate="no">{person.professionalDescription}</p>}
           {person.professionalHeadline && <p className="directory-headline" translate="no">{person.professionalHeadline}</p>}
           {person.license && <p className="directory-license">Colegiatura <strong translate="no">{person.license}</strong></p>}
+          {slots.loading && !slots.data && <SkeletonScreen variant="agenda" />}
           {next ? <div className="directory-card-agenda">
             <div><span>Modalidad</span><div className="directory-modality-icons">{modalitiesOf(schedule).map((value) => {
               const Icon = value === "Presencial" ? MapPin : Video;

@@ -132,7 +132,7 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
       <h1>Mi cuenta</h1>
       <p>Administra tus datos personales, tu acceso y tus preferencias.</p>
     </header>
-    <Feedback state={data} />
+    <Feedback state={data} skeleton="account" />
     {profile && <div className="account-layout">
       <aside className="account-summary" aria-label="Resumen del perfil">
         {visiblePhoto ? <img className="account-photo" src={`data:image/jpeg;base64,${visiblePhoto}`} alt="Foto de perfil" /> : <span className="account-photo" aria-hidden="true">{initials}</span>}

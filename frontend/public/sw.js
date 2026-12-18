@@ -1,4 +1,4 @@
-const VERSION = "aluna-pwa-v4";
+const VERSION = "aluna-pwa-v5";
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = [
@@ -86,6 +86,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const shell = await caches.open(SHELL_CACHE);
     await shell.addAll(SHELL_URLS);
+    // A host without a static 500 page must still be able to install the offline shell.
+    await shell.add("/500.html").catch(() => undefined);
     await precacheShellAssets();
   })());
 });
@@ -118,6 +120,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
+        if (response.status >= 500 && url.origin === self.location.origin) {
+          const shell = await caches.open(SHELL_CACHE);
+          const page = await shell.match("/500.html");
+          if (page) return new Response(page.body, {
+            status: response.status,
+            headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
         if (url.pathname === "/" && !url.search && response.ok) {
           const cache = await caches.open(SHELL_CACHE);
           await cache.put("/", response.clone());

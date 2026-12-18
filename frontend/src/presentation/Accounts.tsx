@@ -1,3 +1,4 @@
+import { SkeletonRows, SkeletonScreen } from "./Skeletons";
 import { useEffect, useState } from "react";
 import { accountService } from "../application/services";
 import { useAction, useLoad } from "../application/hooks";
@@ -125,9 +126,9 @@ export function Accounts({ role }: { role: Role }) {
         <span className="account-manager-heading-icon" aria-hidden="true"><copy.Icon size={24} /></span>
         <p>{copy.description}</p>
       </div>
-      <Feedback state={list} />
       <Feedback state={action} />
-      <div className="account-stats" role="group" aria-label="Resumen de cuentas">
+      {list.loading && !list.data && <SkeletonScreen variant="accountStats" />}
+      {list.data && <div className="account-stats" role="group" aria-label="Resumen de cuentas">
         <div className="account-stat account-stat-total">
           <span aria-hidden="true"><UsersRound size={20} /></span>
           <div><strong>{list.data?.total ?? 0}</strong><small>Total</small></div>
@@ -144,7 +145,7 @@ export function Accounts({ role }: { role: Role }) {
           <span aria-hidden="true"><Mail size={20} /></span>
           <div><strong>{pendingCount}</strong><small>Pendientes visibles</small></div>
         </div>
-      </div>
+      </div>}
       <div className="account-toolbar">
         <button className="aluna-button-primary"
           onClick={() => {
@@ -251,6 +252,7 @@ export function Accounts({ role }: { role: Role }) {
           </div>
         </form>
       )}
+      <Feedback state={list} />
       <div className="live-scroll" role="region" aria-label={copy.title} tabIndex={0}>
         <table aria-label={copy.title}>
           <thead>
@@ -263,6 +265,7 @@ export function Accounts({ role }: { role: Role }) {
             </tr>
           </thead>
           <tbody>
+            {list.loading && !list.data && <SkeletonRows columns={professional ? 5 : 4} />}
             {rows.map((u) => (
               <tr key={u.id}>
                 <td><div className="account-person"><span className="account-avatar" aria-hidden="true">{u.name.trim().charAt(0).toUpperCase() || <UserRound size={18} />}</span><strong>{u.name}</strong></div></td>

@@ -1,3 +1,4 @@
+import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useRef, useState, type SubmitEvent as ReactSubmitEvent } from "react";
 import { Mail } from "lucide-react";
 import { Alert, Button, TextInput } from "flowbite-react";
@@ -102,7 +103,10 @@ export function VerificationFlow({ initial, invitation, done }: {
     ) : challenge ? <p className="text-sm text-muted">
       {challenge.delivered ? "Enviamos un código a " : "El envío del código no está confirmado para "}
       <strong className="break-all">{challenge.email}</strong>.
-    </p> : !message && <p role="status">Consultando la invitación…</p>}
+    </p> : !message && invitation && <>
+      <p role="status" className="sr-only">Consultando la invitación…</p>
+      <SkeletonScreen variant="invitation" />
+    </>}
     {!verified && challenge && <form className="space-y-4" onSubmit={submit}>
       {correcting ? <>
         <Field label="Nuevo correo"><TextInput name="email" type="email" autoComplete="email" required /></Field>
@@ -128,7 +132,7 @@ export function VerificationFlow({ initial, invitation, done }: {
         </fieldset>
         <p className="text-sm text-muted">
           {remaining > 0 ? `Vence en ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`
-            : "Solicita otro código para continuar."}
+            : "El código venció. Pulsa Reenviar código para recibir otro."}
         </p>
         {requiresPassword && <>
           <Field label="Nueva contraseña"><TextInput name="password" type={showPassword ? "text" : "password"}

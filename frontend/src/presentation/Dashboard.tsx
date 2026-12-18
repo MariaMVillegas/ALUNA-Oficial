@@ -31,7 +31,7 @@ function Upcoming({ role, navigate, count }: { role: "student" | "professional";
   return (
     <Panel title="Próximas citas" className="bento-appointments">
       {count !== undefined && <span className="aluna-category dashboard-count">{count} <span>Citas programadas</span></span>}
-      <Feedback state={appointments} />
+      <Feedback state={appointments} skeleton="overview" />
       {appointments.data && <Empty items={upcoming ?? []} message="No tienes próximas citas." />}
       {upcoming?.slice(0, 3).map((item) => (
         <div className="dashboard-list-row" key={item.id}>
@@ -63,18 +63,18 @@ function StudentOverview({ navigate }: { navigate: Navigate }) {
   return (
     <>
       <Panel title="Tu bienestar" className="bento-mood">
-        <Feedback state={moods} />
+        <Feedback state={moods} skeleton="chart" />
         {latest && <p className="dashboard-last-mood">Último estado de ánimo <strong>{moodLabels[Number(latest.mood) - 1]}</strong></p>}
         {moods.data && <MoodTrend rows={moods.data} />}
         <button className="aluna-link-button" onClick={() => navigate("Bienestar")}>Registrar mi ánimo <ArrowRight size={16} aria-hidden="true" /></button>
       </Panel>
       <Panel title="Actividades y recursos" className="bento-resources">
-        <Feedback state={completions} />
+        <Feedback state={completions} context="Actividades" skeleton="activity" />
         {activitiesToday && <div className="dashboard-activity-count"><strong>{activitiesToday.length}</strong><span>Actividades realizadas hoy</span></div>}
         {nextActivity && <button className="dashboard-suggestion" onClick={() => navigate("Actividades")}>
           <Heart size={18} aria-hidden="true" /><span><small>Actividad sugerida</small><strong>{nextActivity}</strong></span><ArrowRight size={15} aria-hidden="true" />
         </button>}
-        <Feedback state={catalog} />
+        <Feedback state={catalog} context="Recursos" skeleton="overview" />
         {catalog.data && <Empty items={resources ?? []} message="Todavía no hay recursos publicados." />}
         {resources?.map((item) => <div className="dashboard-list-row" key={item.id}><span className="aluna-icon-tile"><BookOpen size={18} aria-hidden="true" /></span><div><strong translate="no">{item.title}</strong><p>{item.category}</p></div></div>)}
         <button className="aluna-link-button" onClick={() => navigate("Recursos")}>Explorar recursos <ArrowRight size={16} aria-hidden="true" /></button>
@@ -100,7 +100,7 @@ export function Dashboard({ role, navigate }: { role: Role; navigate: Navigate }
         <img src="/aluna/banner.png" alt="" width="666" height="222" />
       </header>
       {role === "student" && <QuestionnaireCard navigate={navigate} />}
-      <Feedback state={metrics} />
+      <Feedback state={metrics} context={role === "admin" ? "Inicio" : "Próximas citas"} skeleton={role === "admin" ? "metrics" : undefined} />
       {!!entries.length && <div className="dashboard-metrics">
         {entries.map(([key, count]) => {
           const Icon = key === "upcoming" ? CalendarDays : key === "pending" ? ClipboardList : UsersRound;

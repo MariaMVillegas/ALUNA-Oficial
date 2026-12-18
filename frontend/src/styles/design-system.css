@@ -279,6 +279,46 @@ img.avatar { object-fit: cover; }
 }
 .pwa-status[hidden] { display: none; }
 .pwa-status :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+
+/* El contenedor real determina las columnas y los puntos de quiebre. */
+.aluna-loading, .aluna-skeleton-screen, .sk-stack, .sk-copy {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.aluna-loading[data-refreshing] { font-size: .8rem; justify-items: end; }
+.aluna-loading:has(.aluna-skeleton-screen) { font-size: inherit; }
+.sk-stack, .sk-copy { display: grid; gap: .75rem; }
+.sk-copy { flex: 1; gap: .45rem; width: 100%; }
+.sk-block.skeleton-line { display: block; max-width: 100%; margin: 0; }
+.sk-block.sk-heading { height: 1.25rem; width: 82%; }
+.sk-block.sk-field, .sk-block.sk-button { height: 2.75rem; border-radius: .7rem; }
+.sk-block.sk-button { width: min(8rem, 100%); }
+.sk-block.sk-cover { height: auto; aspect-ratio: 16/9; border-radius: 0; }
+.sk-block.sk-tile, .sk-block.sk-avatar { flex: none; width: 2.5rem; height: 2.5rem; }
+.sk-block.sk-avatar, .sk-block.sk-photo { border-radius: 50%; }
+.sk-block.sk-photo { width: 7rem; height: 7rem; }
+.sk-block.sk-portrait { width: clamp(4rem, 9vw, 7rem); aspect-ratio: 1; height: auto; border-radius: .9rem; }
+.booking-person-actions .sk-block.sk-button { width: min(6rem, 100%); }
+.sk-block.sk-date { width: 5rem; height: 4rem; }
+.sk-block.sk-agenda { height: 6rem; }
+.sk-block.sk-chart { height: 12rem; }
+.aluna-skeleton-screen .student-appointment-overview > div { width: min(14rem, 100%); }
+.sk-row .sk-block { background-color: color-mix(in srgb, var(--color-muted) 16%, var(--color-surface)); }
+.theme-dark .sk-row .sk-block::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 8%), transparent); }
+html[data-appearance="high"] .sk-block { border: 1px solid var(--color-line); }
+@media (forced-colors: active) {
+  .sk-block { border: 1px solid CanvasText; }
+}
+@media (max-width: 42rem) {
+  .aluna-skeleton-screen :is(.student-questionnaire-catalog, .student-questionnaire-record) > .sk-button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-row .sk-block::after { animation: none !important; }
+}
+
 .aluna-skeleton-screen { display: grid; gap: var(--aluna-space-2); width: 100%; }
 .aluna-skeleton-screen[aria-hidden="true"] { pointer-events: none; }
 .aluna-skeleton-screen .skeleton-card { background: var(--color-surface); }

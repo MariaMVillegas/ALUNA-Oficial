@@ -1,6 +1,8 @@
 import { createContext, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
+import { SkeletonScreen, type SkeletonVariant } from "./Skeletons";
+
 export type UiState = "ideal" | "empty" | "loading" | "error" | "partial";
 
 type FeedbackState = {
@@ -13,12 +15,12 @@ type FeedbackState = {
 
 export function resolveUiState(state: FeedbackState): UiState {
   const waiting = !!state.loading || !!state.busy;
-  const hasData = Array.isArray(state.data)
-    ? state.data.length > 0
-    : state.data !== undefined && state.data !== null;
+  const hasData = state.data != null;
   if (waiting) return "loading";
   if (state.error) return hasData ? "partial" : "error";
-  if (Array.isArray(state.data) && state.data.length === 0) return "empty";
+  const items = state.data && typeof state.data === "object" && "items" in state.data
+    ? state.data.items : state.data;
+  if (Array.isArray(items) && items.length === 0) return "empty";
   return "ideal";
 }
 
@@ -43,7 +45,8 @@ export function Panel({
 }
 export function Feedback({
   state,
-  skeleton = "list",
+  skeleton,
+  context,
 }: {
   state: {
     error?: string;
@@ -55,6 +58,7 @@ export function Feedback({
     reload?: (options?: { feedback?: boolean }) => unknown;
   };
   skeleton?: SkeletonVariant;
+  context?: string;
 }) {
   const [slow, setSlow] = useState(false);
   const waiting = !!state.loading || !!state.busy;
@@ -65,17 +69,17 @@ export function Feedback({
     const timer = window.setTimeout(() => setSlow(true), 8_000);
     return () => window.clearTimeout(timer);
   }, [waiting]);
-  const hasData = Array.isArray(state.data)
-    ? state.data.length > 0
-    : state.data !== undefined && state.data !== null;
+  const hasData = state.data != null;
   const partial = !!state.error && hasData;
+  const placeholder = state.loading && !hasData && skeleton;
+  const refreshing = state.loading && hasData;
 
   return (
     <>
       {(state.loading || state.busy) && (
-        <div className="aluna-loading" role="status" aria-live="polite" aria-busy={waiting} data-ui-state={uiState}>
-          <span>{state.loading ? "Cargando…" : "Procesando…"}</span>
-          {state.loading && !hasData && <SkeletonScreen variant={skeleton} />}
+        <div className="aluna-loading" data-refreshing={refreshing || undefined} role="status" aria-live="polite" aria-busy={waiting} data-ui-state={uiState}>
+          <span className={placeholder ? "sr-only" : undefined}>{refreshing ? "Actualizando datos." : state.loading ? "Cargando…" : "Procesando…"}</span>
+          {placeholder && <SkeletonScreen variant={placeholder} />}
           {waiting && slow && (
             <span className="aluna-loading-detail">
               El servidor gratuito de Render puede tardar 50 segundos o más en iniciarse. La solicitud sigue en curso.
@@ -87,6 +91,7 @@ export function Feedback({
         <p className="live-error" role="alert" data-ui-state={uiState}>
           <CircleAlert size={18} aria-hidden="true" />
           <span>
+            {context && <strong>{context} · </strong>}
             {partial && <strong>Se muestran los datos disponibles. </strong>}
             {state.error}
           </span>
@@ -123,62 +128,6 @@ export function Empty({ items, message = "Todavía no hay registros." }: { items
   return items?.length === 0 ? (
     <p className="aluna-empty" role="status" aria-live="polite" data-ui-state="empty">{message}</p>
   ) : null;
-}
-
-export type SkeletonVariant = "list" | "cards" | "form" | "dashboard";
-
-export function SkeletonScreen({ variant = "list" }: { variant?: SkeletonVariant }) {
-  if (variant === "cards") {
-    return (
-      <div className="aluna-skeleton-screen skeleton-library" aria-hidden="true">
-        {[0, 1, 2].map((item) => (
-          <div className="skeleton-card compact" key={item}>
-            <div className="skeleton-cover" />
-            <div className="skeleton-line medium" />
-            <div className="skeleton-line short" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (variant === "form") {
-    return (
-      <div className="aluna-skeleton-screen skeleton-form" aria-hidden="true">
-        <div className="skeleton-line skeleton-title" />
-        {[0, 1, 2].map((item) => <div className="skeleton-field" key={item} />)}
-        <div className="skeleton-line skeleton-action" />
-      </div>
-    );
-  }
-  if (variant === "dashboard") {
-    return (
-      <div className="aluna-skeleton-screen skeleton-grid" aria-hidden="true">
-        {[0, 1, 2].map((item) => (
-          <div className="skeleton-card compact" key={item}>
-            <div className="skeleton-circle" />
-            <div>
-              <div className="skeleton-line medium" />
-              <div className="skeleton-line short" />
-            </div>
-          </div>
-        ))}
-        <div className="skeleton-chart" />
-      </div>
-    );
-  }
-  return (
-    <div className="aluna-skeleton-screen skeleton-list" aria-hidden="true">
-      {[0, 1, 2, 3].map((item) => (
-        <div className="skeleton-list-row" key={item}>
-          <div className="skeleton-circle small" />
-          <div className="w-full">
-            <div className={`skeleton-line ${item % 2 ? "medium" : "short"}`} />
-            <div className="skeleton-line short" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export function Pagination({
