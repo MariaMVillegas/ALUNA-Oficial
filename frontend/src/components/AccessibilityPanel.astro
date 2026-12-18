@@ -1,6 +1,6 @@
 ---
 import AccessibilityIcon from "./AccessibilityIcon";
-import { BookOpen, ChevronDown, Circle, Eye, Focus, Keyboard, Minus, Moon, MousePointer2, Palette, Plus, RotateCcw, Sun, Type, X } from "lucide-react";
+import { BookOpen, ChevronDown, Contrast, Droplets, Eye, Eclipse, Keyboard, Minus, Moon, MousePointer2, Palette, Plus, RotateCcw, Sun, Type, X } from "lucide-react";
 import ColorVisionFilters from "./ColorVisionFilters.astro";
 
 const colorVisionOptions = [
@@ -28,37 +28,41 @@ const colorVisionOptions = [
   <header class="accessibility-heading">
     <span class="accessibility-icon"><AccessibilityIcon /></span>
     <h2 id="accessibility-title">Accesibilidad</h2>
+    <form method="dialog">
+      <button type="submit" class="accessibility-close" aria-label="Cerrar accesibilidad" autofocus><X aria-hidden="true" /></button>
+    </form>
   </header>
   <div class="accessibility-controls">
     <fieldset>
       <legend>Idioma</legend>
       <div class="accessibility-grid">
-        <button type="button" class="min-w-fit" lang="es-PE" data-language="es" aria-pressed="true" autofocus>Español</button>
+        <button type="button" lang="es-PE" data-language="es" aria-pressed="true">Español</button>
         <button type="button" lang="qu-PE" data-language="qu" translate="no" aria-pressed="false">Quechua (Qhichwa)</button>
       </div>
     </fieldset>
-    <fieldset>
-      <legend><span>Tamaño de texto</span> <output data-text-percent>100%</output></legend>
-      <div class="accessibility-grid">
-        <button type="button" class="min-w-fit" data-text-size="1"><Plus aria-hidden="true" /><span>Aumentar texto</span></button>
-        <button type="button" class="min-w-fit" data-text-size="-1"><Minus aria-hidden="true" /><span>Reducir texto</span></button>
+    <div class="accessibility-size" role="group" aria-labelledby="text-size-title">
+      <span id="text-size-title">Tamaño de texto</span>
+      <div>
+        <button type="button" data-text-size="-1" aria-label="Reducir texto"><Minus aria-hidden="true" /></button>
+        <output data-text-percent aria-labelledby="text-size-title">100%</output>
+        <button type="button" data-text-size="1" aria-label="Aumentar texto"><Plus aria-hidden="true" /></button>
       </div>
-    </fieldset>
+    </div>
     <fieldset>
       <legend>Aspecto visual</legend>
       <div class="accessibility-grid">
-        <button type="button" class="min-w-fit" data-appearance="high" aria-pressed="false"><Circle aria-hidden="true" /><span>Alto contraste</span></button>
-        <button type="button" class="min-w-fit" data-appearance="negative" aria-pressed="false"><Circle aria-hidden="true" fill="currentColor" /><span>Contraste negativo</span></button>
-        <button type="button" class="min-w-fit" data-appearance="light" aria-pressed="true"><Sun aria-hidden="true" /><span>Fondo claro</span></button>
-        <button type="button" class="min-w-fit" data-appearance="dark" aria-pressed="false"><Moon aria-hidden="true" /><span>Modo oscuro</span></button>
+        <button type="button" data-appearance="high" aria-pressed="false"><Contrast aria-hidden="true" /><span>Alto contraste</span></button>
+        <button type="button" data-appearance="negative" aria-pressed="false"><Eclipse aria-hidden="true" /><span>Contraste negativo</span></button>
+        <button type="button" data-appearance="light" aria-pressed="true"><Sun aria-hidden="true" /><span>Fondo claro</span></button>
+        <button type="button" data-appearance="dark" aria-pressed="false"><Moon aria-hidden="true" /><span>Modo oscuro</span></button>
       </div>
     </fieldset>
     <fieldset>
       <legend>Filtros de color</legend>
       <div class="accessibility-grid">
-        <button type="button" class="min-w-fit" data-color="gray" aria-pressed="false"><Eye aria-hidden="true" /><span>Escala de grises</span></button>
-        <button type="button" class="min-w-fit" data-color="saturated" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2v20" /></svg><span>Saturación</span>
+        <button type="button" data-color="gray" aria-pressed="false"><Eye aria-hidden="true" /><span>Escala de grises</span></button>
+        <button type="button" data-color="saturated" aria-pressed="false">
+          <Droplets aria-hidden="true" /><span>Saturación</span>
         </button>
         <details class="accessibility-wide accessibility-cvd" data-color-vision-options>
           <summary>
@@ -80,22 +84,20 @@ const colorVisionOptions = [
       <div class="accessibility-grid">
         <button type="button" data-font="readable" aria-pressed="false"><Type aria-hidden="true" /><span>Fuente legible</span></button>
         <button type="button" data-font="dyslexic" aria-pressed="false"><BookOpen aria-hidden="true" /><span>Fuente dislexia</span></button>
-        <button type="button" data-assist="focus" aria-pressed="false"><Focus aria-hidden="true" /><span>Modo enfoque</span></button>
-        <button type="button" data-assist="reader" aria-pressed="false"><Keyboard aria-hidden="true" /><span>Lector con Tabulador</span></button>
       </div>
     </fieldset>
     <fieldset>
       <legend>Navegación</legend>
       <div class="accessibility-grid">
+        <button type="button" data-assist="reader" aria-pressed="false"><Keyboard aria-hidden="true" /><span>Lector con Tabulador</span></button>
         <button type="button" data-assist="cursor" aria-pressed="false"><MousePointer2 aria-hidden="true" /><span>Cursor grande</span></button>
       </div>
     </fieldset>
+  </div>
+  <div class="accessibility-footer">
     <p class="accessibility-status" role="status" data-accessibility-status></p>
     <button type="button" class="accessibility-reset" data-accessibility-reset><RotateCcw aria-hidden="true" /><span>Restablecer</span></button>
   </div>
-  <form method="dialog">
-    <button type="submit" class="accessibility-close"><X aria-hidden="true" /><span>Cerrar accesibilidad</span></button>
-  </form>
 </dialog>
 
 <script>
@@ -106,7 +108,7 @@ const colorVisionOptions = [
   type Appearance = "light" | "dark" | "high" | "negative";
   type Color = (typeof colorModes)[number];
   type Font = "default" | "readable" | "dyslexic";
-  type Assist = "focus" | "reader" | "cursor";
+  type Assist = "reader" | "cursor";
   type Preferences = {
     language: Language;
     appearance: Appearance;
@@ -123,7 +125,6 @@ const colorVisionOptions = [
     color: "none",
     font: "default",
     zoom: 100,
-    focus: false,
     reader: false,
     cursor: false,
   };
@@ -147,7 +148,6 @@ const colorVisionOptions = [
         color: colorModes.find((mode) => mode === saved.color) ?? defaults.color,
         font: saved.font === "readable" || saved.font === "dyslexic" ? saved.font : defaults.font,
         zoom: zoomLevels.find((level) => level === saved.zoom) ?? defaults.zoom,
-        focus: saved.focus === true,
         reader: saved.reader === true && reader.available,
         cursor: saved.cursor === true,
       };
@@ -174,7 +174,6 @@ const colorVisionOptions = [
     root.dataset.appearance = preferences.appearance;
     root.dataset.colorFilter = preferences.color;
     root.dataset.readingFont = preferences.font;
-    root.toggleAttribute("data-focus-mode", preferences.focus);
     root.toggleAttribute("data-large-cursor", preferences.cursor);
     reader.setEnabled(preferences.reader);
     root.classList.toggle("theme-dark", preferences.appearance === "dark");
@@ -203,6 +202,15 @@ const colorVisionOptions = [
     }
   }
 
+  function positionPanel() {
+    if (!activeTrigger) return;
+    const rect = activeTrigger.getBoundingClientRect();
+    const right = Math.min(innerWidth - rect.right, innerWidth / 2 - panel.offsetWidth / 2);
+    const top = Math.min(rect.bottom + 8, innerHeight - panel.offsetHeight - 12);
+    panel.style.right = `${Math.max(12, right)}px`;
+    panel.style.top = `${Math.max(12, top)}px`;
+  }
+  const observer = new ResizeObserver(positionPanel);
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     const trigger = event.target.closest<HTMLButtonElement>("[data-accessibility-trigger]");
@@ -211,8 +219,14 @@ const colorVisionOptions = [
     status.textContent = "";
     trigger.setAttribute("aria-expanded", "true");
     panel.showModal();
+    panel.querySelector(".accessibility-controls")!.scrollTop = 0;
+    positionPanel();
+    observer.observe(panel);
+    window.addEventListener("resize", positionPanel);
   });
   panel.addEventListener("close", () => {
+    observer.disconnect();
+    window.removeEventListener("resize", positionPanel);
     activeTrigger?.setAttribute("aria-expanded", "false");
     if (activeTrigger?.isConnected) activeTrigger.focus();
     activeTrigger = null;
@@ -226,7 +240,7 @@ const colorVisionOptions = [
     else if (appearance) preferences.appearance = appearance as Appearance;
     else if (color) preferences.color = preferences.color === color ? "none" : color as Color;
     else if (font) preferences.font = preferences.font === font ? "default" : font as Font;
-    else if (assist === "focus" || assist === "cursor") preferences[assist] = !preferences[assist];
+    else if (assist === "cursor") preferences[assist] = !preferences[assist];
     else if (assist === "reader") {
       if (!reader.available) {
         status.textContent = "Este navegador no admite el lector con Tabulador.";
@@ -240,6 +254,7 @@ const colorVisionOptions = [
       }
     } else if (button.hasAttribute("data-accessibility-reset")) {
       Object.assign(preferences, defaults);
+      colorVisionOptions.open = false;
       status.textContent = "Preferencias de accesibilidad restablecidas.";
     }
     else if (textSize) {

@@ -1,3 +1,4 @@
+import { watchIdleSession } from "../application/idle-session";
 import AccessibilityIcon from "../components/AccessibilityIcon";
 import type { Role } from "../domain/models";
 import { authService, currentUser, dataService, type EmailChallenge } from "../application/services";
@@ -1212,6 +1213,7 @@ export default function App({ children }: { children?: ReactNode }) {
         }
       });
     const expired = () => {
+      authService.clearSession();
       setRole(null);
       setVisitingLanding(false);
       requestInitialQuestionnaire(0);
@@ -1226,6 +1228,15 @@ export default function App({ children }: { children?: ReactNode }) {
       window.removeEventListener("aluna:profile", updated);
     };
   }, [sessionAttempt]);
+  useEffect(() => {
+    if (!role || !currentUser) return;
+    return watchIdleSession(
+      currentUser.sessionId ?? currentUser.id,
+      currentUser.idleSeconds ?? 1200,
+      authService.activity,
+      () => window.dispatchEvent(new Event("aluna:unauthorized")),
+    );
+  }, [role]);
   const retrySession = () => {
     setSessionAttempt((attempt) => attempt + 1);
   };

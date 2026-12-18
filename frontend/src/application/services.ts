@@ -27,6 +27,9 @@ function updateAccount(account: MyAccount) {
   return account;
 }
 export const authService = {
+  clearSession() { currentUser = null; },
+  activity: (sessionId: string, ageSeconds: number) =>
+    http("/auth/activity", "POST", { sessionId, ageSeconds }),
   async me(options: { allowAnonymous?: boolean } = {}) {
     currentUser = await http<User>(
       "/auth/me",

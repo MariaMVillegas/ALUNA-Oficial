@@ -92,6 +92,13 @@ router.use(async (req, res, next) => {
   ensure(req.user, 401, "Inicia sesión para continuar.");
   next();
 });
+router.post(
+  "/auth/activity",
+  send((req) => {
+    ensure(req.body?.sessionId === req.user.sessionId, 401, "Inicia sesión para continuar.");
+    return auth.activity(req.cookies.aluna_session, req.body.ageSeconds);
+  }),
+);
 router.get(
   "/auth/me",
   send((req) => req.user),

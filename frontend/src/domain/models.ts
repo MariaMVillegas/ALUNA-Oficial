@@ -1,5 +1,7 @@
 export type Role = "student" | "professional" | "admin";
 export interface User {
+  idleSeconds?: number;
+  sessionId?: string;
   firstName: string;
   lastName: string;
   emailVerified: boolean;

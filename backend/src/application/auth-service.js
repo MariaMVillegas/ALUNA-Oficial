@@ -33,13 +33,15 @@ export const publicUser = (u) => ({
   demo: isDemo(u),
 });
 async function session(user, remember, db) {
-  const raw = token();
+  // The digest binds the original absolute limit to this session's random token.
+  const limit = Date.now() + (remember ? 30 : 1) * 86400000;
+  const raw = limit + "." + token();
   await repo.insert("sessions", {
     token_hash: digest(raw),
     user_id: user.id,
-    expires_at: sqlDate(Date.now() + (remember ? 30 : 1) * 86400000),
+    expires_at: sqlDate(Date.now() + 20 * 60_000),
   }, db);
-  return { user: publicUser(user), token: raw, remember };
+  return { user: { ...publicUser(user), idleSeconds: 1200, sessionId: digest(raw).slice(0, 24) }, token: raw, remember };
 }
 export const auth = {
   async register(input) {
@@ -81,9 +83,16 @@ export const auth = {
     ensure(false, 403, "Tu cuenta está inactiva o pendiente de aprobación.");
   },
   async current(raw) {
-    if (!raw) return null;
+    // Older cookies lack an idle deadline and require a fresh login.
+    if (typeof raw !== "string" || !/^\d{13}\.[a-f0-9]{64}$/.test(raw)) return null;
     const [user] = await repo.execute("auth_2", [digest(raw)]);
-    return maySignIn(user) ? publicUser(user) : null;
+    return maySignIn(user) ? { ...publicUser(user), idleSeconds: Number(user.idle_seconds), sessionId: digest(raw).slice(0, 24) } : null;
+  },
+  async activity(raw, ageSeconds) {
+    const limit = Number(raw.split(".")[0]);
+    const age = z.number().int().min(0).max(1199).parse(ageSeconds);
+    const result = await repo.execute("auth_activity", [sqlDate(limit), 1200 - age, digest(raw)]);
+    ensure(result.affectedRows, 401, "Inicia sesión para continuar.");
   },
   async logout(raw) {
     if (raw) await repo.execute("auth_3", [digest(raw)]);

@@ -183,7 +183,11 @@ export const statements = {
   wellbeing_5: "UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?",
   auth_1: "SELECT u.*,p.photo IS NOT NULL AS has_photo FROM users u LEFT JOIN account_profiles p ON p.user_id=u.id WHERE u.email=? AND u.deleted_at IS NULL",
   auth_2:
-    "SELECT u.*,p.photo IS NOT NULL AS has_photo FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN account_profiles p ON p.user_id=u.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND u.active=1 AND u.deleted_at IS NULL",
+    "SELECT u.*,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),s.expires_at) AS idle_seconds,p.photo IS NOT NULL AS has_photo FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN account_profiles p ON p.user_id=u.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND u.active=1 AND u.deleted_at IS NULL",
+  auth_activity: `
+    UPDATE sessions
+       SET expires_at = LEAST(?, GREATEST(expires_at, TIMESTAMPADD(SECOND, ?, UTC_TIMESTAMP())))
+     WHERE token_hash = ? AND expires_at > UTC_TIMESTAMP()`,
   auth_3: "DELETE FROM sessions WHERE token_hash=?",
   auth_4: "SELECT * FROM users WHERE id=?",
   auth_5: "SELECT * FROM users WHERE id=?",
