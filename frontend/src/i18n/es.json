@@ -1,5 +1,13 @@
 {
   "messages": {
+    "El código venció. Pulsa Reenviar código para recibir otro.": "El código venció. Pulsa Reenviar código para recibir otro.",
+    "Escribe brevemente el motivo de tu cita.": "Escribe brevemente el motivo de tu cita.",
+    "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.": "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.",
+    "No pudimos cargar esta página. Espera un momento y vuelve a intentarlo.": "No pudimos cargar esta página. Espera un momento y vuelve a intentarlo.",
+    "No hay horarios disponibles. Prueba otra fecha o profesional.": "No hay horarios disponibles. Prueba otra fecha o profesional.",
+    "Ya tienes una cita en ese horario. Elige otra hora.": "Ya tienes una cita en ese horario. Elige otra hora.",
+    "Ese horario ya no está disponible. Elige otro.": "Ese horario ya no está disponible. Elige otro.",
+    "No pudimos confirmar la reserva. Revisa Próximas citas antes de volver a intentarlo.": "No pudimos confirmar la reserva. Revisa Próximas citas antes de volver a intentarlo.",
     "Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.": "Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.",
     "Has dado un paso importante para cuidar tu bienestar.": "Has dado un paso importante para cuidar tu bienestar.",
     "Puedes consultar los detalles en Mis citas.": "Puedes consultar los detalles en Mis citas.",

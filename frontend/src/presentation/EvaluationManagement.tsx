@@ -13,7 +13,7 @@ export function ReviewForm({ id, back }: { id: string; back: () => void }) {
   const action = useAction();
   const item = data.data;
   return <Panel title={item ? evaluationTitle(item) : "Evaluación"}>
-    <button onClick={back}>Volver a evaluaciones</button><Feedback state={data} /><Feedback state={action} />
+    <button onClick={back}>Volver a evaluaciones</button><Feedback state={data} skeleton="form" /><Feedback state={action} />
     {item && <><p>{when(item)}</p><AnswerList item={item} />
       {item.can_review && <form onSubmit={(e) => {
         e.preventDefault();
@@ -65,10 +65,10 @@ export function ProfessionalEvaluations() {
   return <>
     <Panel title="Evaluaciones y seguimiento">
       <p>Solo aparecen los envíos autorizados por personas usuarias con una asignación vigente.</p>
-      <Feedback state={queue} />
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
         <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Todos</option>
           {Object.entries(reviewStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div>
+      <Feedback state={queue} skeleton="records" />
       {queue.data && <Empty items={rows} message="No hay evaluaciones autorizadas para este filtro." />}
       {rows.map((row: QueueItem) => <article className="live-row evaluation-history" key={row.consent_id}>
         <strong translate="no">{row.name}</strong><span>{evaluationTitle(row)}</span><small>{when(row)}</small>
@@ -78,7 +78,7 @@ export function ProfessionalEvaluations() {
       {queue.data && <Pagination page={queue.data.page} pages={queue.data.pages} total={queue.data.total} onChange={setPage} />}
     </Panel>
     <Panel title="Validar cuestionarios">
-      <Feedback state={catalog} /><Feedback state={action} />
+      <Feedback state={catalog} skeleton="summaries" /><Feedback state={action} />
       <Empty items={drafts ?? null} message="No hay cuestionarios por validar." />
       {drafts?.map((v) => <details key={v.id}><summary>{v.title} · {v.version}</summary><p>{v.description}</p>
         <ol className="evaluation-answers">{fromJSON(v.questions).map((q, i) => <li key={i}><strong>{q.text}</strong><p>{q.options?.join(" · ")}</p></li>)}</ol>
@@ -139,12 +139,13 @@ export function AdminEvaluations() {
   }, [studentQuery]);
   return <>
     <Panel title="Gestión de cuestionarios">
-      <Feedback state={data} /><Feedback state={action} /><button onClick={() => open("new")}>Nuevo cuestionario</button>
+      <Feedback state={action} /><button onClick={() => open("new")}>Nuevo cuestionario</button>
       {guard.dialog}
       {editor && <VersionEditor editorRef={guard.ref} key={typeof editor === "string" ? editor : editor.id} base={typeof editor === "string" ? undefined : editor} busy={action.busy} cancel={() => guard.leave(() => edit(undefined))}
         save={async (input) => {
           if (await action.run(async () => { await service.version(input); await data.reload(); }, "Versión guardada para validación.")) edit(undefined);
         }} />}
+      <Feedback state={data} skeleton="records" />
       {result && <Empty items={result.catalog} message="Todavía no hay cuestionarios en el catálogo." />}
       {result?.catalog.map((v) => <article key={v.id} className="live-row evaluation-history">
         <strong>{v.title}</strong><small>{v.category} · {v.version}</small><StatusBadge status={v.state} label={versionStatus[v.state]} />
@@ -156,7 +157,7 @@ export function AdminEvaluations() {
     </Panel>
     {result && <Panel title="Asignación de profesionales">
       <p>La asignación habilita a la persona usuaria a autorizar envíos. El acceso a las respuestas depende de ese consentimiento.</p>
-      <Feedback state={students} /><Feedback state={assignment} />
+      <Feedback state={students} context="Usuario" />{student && <Feedback state={assignment} context="Profesional" />}
       <form key={student + current} onSubmit={(e) => {
         e.preventDefault();
         const professional = String(new FormData(e.currentTarget).get("professional"));

@@ -1,10 +1,62 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import AlunaApp from "../presentation/AlunaApp";
+import AlunaApp, { previewPages, SessionShell } from "../presentation/AlunaApp";
+import { WorkspaceFallback } from "../presentation/Skeletons";
 import MultimodalSearch from "../components/MultimodalSearch.astro";
 ---
 <Layout>
-  <AlunaApp client:idle>
+  <script is:inline>
+    // Choose the public or neutral first paint before the React island hydrates.
+    try {
+      if (localStorage.getItem("aluna:workspace") === "1" || sessionStorage.getItem("aluna:section")) {
+        document.documentElement.setAttribute("data-aluna-restore", "");
+      }
+    } catch { /* Storage is optional. */ }
+  </script>
+  <script>
+    import { prepareWorkspace } from "../presentation/workspace-startup";
+    prepareWorkspace();
+  </script>
+  <style is:global>
+    #session-boot, .session-preview:empty { display: none; }
+    .session-public { display: contents; }
+    html[data-aluna-restore]:has(.session-preview:empty) #session-boot { display: block; }
+    .session-shell .topbar .sk-block { background-color: color-mix(in srgb, var(--color-muted) 16%, var(--color-surface)); }
+    .session-shell .sidebar .sk-block { margin-block: .85rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .session-shell .sk-block::after { animation: none !important; }
+    }
+    html[data-aluna-restore] .session-preview + .session-public { display: none; }
+  </style>
+  <div id="session-boot"></div>
+  <template id="session-shell"><SessionShell /></template>
+  {previewPages.map(page => <template data-section={page}>
+    <WorkspaceFallback page={page} role="student" />
+  </template>)}
+  <template data-section="Inicio" data-layout="metrics">
+    <WorkspaceFallback page="Inicio" role="admin" />
+  </template>
+  {["Inicio", "Cuestionarios"].map(page => <template data-section={page} data-layout="agenda">
+    <WorkspaceFallback page={page} role="professional" />
+  </template>)}
+  <script is:inline>
+    // Clone only trusted static markup, outside React's hydration boundary.
+    if (document.documentElement.hasAttribute("data-aluna-restore")) {
+      let section, layout;
+      try {
+        section = sessionStorage.getItem("aluna:section");
+        layout = sessionStorage.getItem("aluna:layout");
+      } catch { /* The default dashboard needs no stored information. */ }
+      const shapes = Array.from(document.querySelectorAll("template[data-section]"));
+      const selected = shapes.find(t => t.dataset.section === section && t.dataset.layout === layout)
+        || shapes.find(t => t.dataset.section === section)
+        || shapes.find(t => t.dataset.section === "Inicio");
+      const shell = document.getElementById("session-shell").content.cloneNode(true);
+      shell.querySelector("#session-shape").append(selected.content.cloneNode(true));
+      document.getElementById("session-boot").append(shell);
+    }
+  </script>
+  <AlunaApp client:load>
     <MultimodalSearch />
   </AlunaApp>
 </Layout>

@@ -1,3 +1,4 @@
+import { SkeletonScreen } from "./Skeletons";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Card, Checkbox, ListGroup, Progress, Radio, Select } from "flowbite-react";
 import { ArrowLeft, ArrowRight, Brain, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Clock3, House, LayoutGrid, LockKeyhole, Play, UsersRound, type LucideIcon } from "lucide-react";
@@ -42,8 +43,8 @@ export function QuestionnaireCard({ navigate }: { navigate: (page: string) => vo
         label={saved?.state === "submitted" ? "Completado" : saved?.state === "draft" ? "En progreso" : "Pendiente"} />}
       {saved?.state === "submitted" && <small>{when(saved)}</small>}
     </div>
-    <Feedback state={data} /><Feedback state={action} />
-    {version ? <button className="aluna-button-primary" disabled={action.busy} onClick={(event) => {
+    <Feedback state={data} skeleton="action" /><Feedback state={action} />
+    {data.loading && !data.data ? null : version ? <button className="aluna-button-primary" disabled={action.busy} onClick={(event) => {
       if (saved) navigate("Cuestionarios:" + saved.id);
       else void action.run(async () => {
         const draft = await service.start(version.id);
@@ -230,7 +231,7 @@ export function InitialQuestionnaire({ navigate }: { navigate: (page: string) =>
   });
   if (opening.data) return <StudentQuestionnaires initialId={opening.data.id} navigate={navigate} />;
   return <Panel title={originalTitle}>
-    <Feedback state={opening} />
+    <Feedback state={opening} skeleton="question" />
     <button type="button" onClick={() => navigate("Cuestionarios")}>Ver todos los cuestionarios</button>
   </Panel>;
 }
@@ -248,6 +249,9 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
   const [editing, setEditing] = useState<Submission>();
   const draft = editing ?? (item?.state === "draft" ? item : undefined);
   const close = () => { select(undefined); setEditing(undefined); setShare(false); };
+  if (selected && data.loading && !result) return <Panel title="Cuestionarios">
+    <Feedback state={data} skeleton="question" />
+  </Panel>;
   if (draft) return <Wizard key={draft.id} item={draft} navigate={navigate} close={close} reload={async () => { setEditing(draft); await data.reload(); }} />;
   if (item && result) {
     const active = result.consents.filter((consent) => consent.submission_id === item.id && !consent.revoked_at && !consent.ended_at);
@@ -291,7 +295,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
       </div>
       <img src="/aluna/activity.png" width="336" height="162" alt="" />
     </header>
-    <Feedback state={data} /><Feedback state={action} />
+    <Feedback state={action} />
     <div className="student-questionnaire-filters">
       <label><LayoutGrid aria-hidden="true" /><span>Categoría</span>
         <Select className="student-questionnaire-select" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -306,6 +310,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
     </div>
     <Card theme={cardTheme} className="student-questionnaire-card">
       <QuestionnaireHeading icon={ClipboardList} title="Cuestionarios disponibles" description="Explora y completa los cuestionarios para conocer tu bienestar." />
+      <Feedback state={data} skeleton="questionnaires" />
       {result && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>No hay cuestionarios para este filtro.</QuestionnaireEmpty>}
       {catalog.map((v) => {
         const saved = result && candidate(result, v);
@@ -330,6 +335,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
     <div className="student-questionnaire-columns">
       <Card theme={cardTheme} className="student-questionnaire-card">
         <QuestionnaireHeading icon={Clock3} title="Historial" description="Revisa los cuestionarios que ya completaste." />
+        {data.loading && !data.data && <SkeletonScreen variant="record" />}
         {result && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>Todavía no hay registros.</QuestionnaireEmpty>}
         {history.length > 0 && <ListGroup className="student-questionnaire-list">{history.map((row) => <li className="student-questionnaire-record" key={row.id}>
           <span className="student-questionnaire-icon"><ClipboardCheck aria-hidden="true" /></span>
@@ -344,6 +350,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
       </Card>
       <Card theme={cardTheme} className="student-questionnaire-card">
         <QuestionnaireHeading icon={UsersRound} title="Formularios asignados por profesionales" description="Cuestionarios que te ha compartido tu profesional." />
+        {data.loading && !data.data && <SkeletonScreen variant="record" />}
         {result?.assignedForms.length === 0 && <QuestionnaireEmpty icon={ClipboardCheck}>Todavía no tienes formularios asignados.</QuestionnaireEmpty>}
         {!!result?.assignedForms.length && <ListGroup className="student-questionnaire-list">{result.assignedForms.map((form) => {
           const completed = form.response_state === "submitted";

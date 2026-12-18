@@ -5,6 +5,10 @@ import { authService, currentUser, dataService, type EmailChallenge } from "../a
 import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { useLoad } from "../application/hooks";
+import { WorkspaceFallback } from "./Skeletons";
+import "./landing.css";
+import "./auth-public.css";
+import { checkSession, loadWorkspace, preparedPage } from "./workspace-startup";
 import { Feedback } from "./ui";
 import type { SearchRequest } from "../application/search";
 import {
@@ -46,6 +50,7 @@ import {
   EyeOff,
   FolderOpen,
   Heart,
+  CirclePlay,
   HeartHandshake,
   Home,
   Leaf,
@@ -69,7 +74,7 @@ type Dialog = "privacy" | "terms" | null;
 
 import { QuestionnaireExitContext, type QuestionnaireExit } from "./ui";
 
-const RolePage = lazy(() => import("./RolePage").then((module) => ({ default: module.RolePage })));
+const LazyRolePage = lazy(loadWorkspace);
 const SearchResults = lazy(() => import("./SearchResults").then((module) => ({ default: module.SearchResults })));
 const ResetPassword = lazy(() => import("./Profile").then((module) => ({ default: module.ResetPassword })));
 const VerificationFlow = lazy(() => import("./VerificationFlow").then((module) => ({ default: module.VerificationFlow })));
@@ -180,6 +185,67 @@ const navByRole = {
   professional: professionalNav,
   admin: adminNav,
 };
+
+// A navigation hint only. The server remains the sole authority for the session.
+function markWorkspace(open: boolean) {
+  try {
+    if (open) localStorage.setItem("aluna:workspace", "1");
+    else localStorage.removeItem("aluna:workspace");
+  } catch { /* Storage can be disabled. */ }
+  if (!open) {
+    try {
+      sessionStorage.removeItem("aluna:section");
+      sessionStorage.removeItem("aluna:layout");
+    } catch { /* Optional navigation history. */ }
+  }
+}
+
+function allowedSection(role: Role, section: string) {
+  return navByRole[role].some(([label]) => label === section)
+    || (role === "student" && studentFooterNav.some(([label]) => label === section))
+    || section === "Ayuda";
+}
+
+function restoredSection(role: Role) {
+  try {
+    const section = sessionStorage.getItem("aluna:section");
+    if (section && allowedSection(role, section)) return section;
+  } catch { /* Fall back to the dashboard. */ }
+  return "Inicio";
+}
+
+// Rendered statically by Astro. No account information or interactive controls.
+export function SessionShell() {
+  return <div className="app-shell session-shell">
+    <aside className="sidebar" aria-hidden="true">
+      <Logo />
+      <div className="aluna-skeleton-screen mt-7">
+        {Array.from({ length: 8 }, (_, index) => <span key={index} className="skeleton-line sk-block medium" />)}
+      </div>
+    </aside>
+    <div className="min-w-0 flex-1">
+      <header className="topbar" aria-hidden="true">
+        <span className="skeleton-line sk-block sk-tile lg:hidden" />
+        <span className="topbar-page w-24"><span className="skeleton-line sk-block" /></span>
+        <div className="aluna-search flex-1"><span className="skeleton-line sk-block sk-field" /></div>
+        <div className="topbar-tools">
+          <span className="skeleton-line sk-block sk-tile" />
+          <span className="skeleton-line sk-block sk-tile" />
+          <span className="skeleton-line sk-block sk-avatar" />
+        </div>
+      </header>
+      <main className="workspace">
+        <div className="mb-4" aria-hidden="true"><span className="skeleton-line sk-block sk-button" /></div>
+        <div id="session-shape" />
+      </main>
+    </div>
+  </div>;
+}
+
+// Only distinct layouts are needed. Shared pages use the same fallback across roles.
+export const previewPages = [...new Set([
+  ...studentNav, ...studentFooterNav, ...professionalNav, ...adminNav,
+].map(([page]) => page))];
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -300,7 +366,8 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
   onSpecialistTest?: () => void;
   startupNotice?: ReactNode;
 }) {
-  const wall = useLoad(() => dataService.publicPosts());
+  const wall = useLoad(() => !onReturn && document.documentElement.hasAttribute("data-aluna-restore")
+    ? Promise.resolve([]) : dataService.publicPosts());
   const returnButton = useRef<HTMLButtonElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const publicNav = useRef<HTMLDivElement>(null);
@@ -361,7 +428,7 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
           <nav className="landing-nav-links" aria-label="Navegación de la página principal">
             {landingLinks.map(([label, target, Icon]) => (
               <a key={target} href={`#${target}`} onClick={closeMobileMenu}>
-                <Icon size={17} aria-hidden="true" />{label}
+                <Icon size={19} aria-hidden="true" />{label}
               </a>
             ))}
           </nav>
@@ -410,8 +477,10 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
       <main aria-label="Página principal de ALUNA" className="mx-auto max-w-7xl px-5 pb-16 pt-4 md:px-8">
         <section className="aluna-intro grid items-center gap-6 rounded-2xl border border-line bg-surface p-6 md:grid-cols-2 md:p-10">
           <div className="min-w-0">
+            <span className="intro-label"><Heart size={18} aria-hidden="true" />Bienestar emocional</span>
             <h1 className="font-title text-3xl font-bold leading-tight tracking-tight text-ink md:text-5xl">
-              Tu bienestar merece un lugar donde puedas ser tú.
+              <span className="intro-es" translate="no">Tu bienestar merece un lugar donde puedas <span className="intro-highlight">ser tú.</span></span>
+              <span className="intro-localized">Tu bienestar merece un lugar donde puedas ser tú.</span>
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-muted md:text-lg">
               Orientación, sesiones con profesionales y recursos para cuidar tu
@@ -431,18 +500,20 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
                 className="btn-secondary"
                 onClick={() => scrollToSection("como-funciona")}
               >
-                Conocer la plataforma
+                <CirclePlay className="mr-2" size={19} aria-hidden="true" />Conocer la plataforma
               </Button>
             </div>
           </div>
-          <img
-            className="fade-edges mx-auto h-auto w-full max-w-112"
-            src="/aluna/hero.png"
-            alt="Ilustración de una persona abrazándose con calma rodeada de hojas"
-            width={636}
-            height={714}
-            fetchPriority="high"
-          />
+          <div className="intro-photo">
+            <svg width="0" height="0" aria-hidden="true" className="absolute" focusable="false">
+              <defs>
+                <clipPath id="landing-portrait" clipPathUnits="objectBoundingBox">
+                  <path d="M.016 .47 C.045 .21 .18 .018 .38 .038 S.59 .115 .79 .04 C.96 -.02 1 .15 .986 .36 S1 .72 .94 .86 C.86 1.05 .74 .9 .54 .96 S.14 .98 .06 .81 Q-.02 .68 .016 .47Z" />
+                </clipPath>
+              </defs>
+            </svg>
+            <img src="/aluna/acompanamiento.webp" alt="" width={1200} height={960} fetchPriority="high" />
+          </div>
         </section>
 
         {onSpecialistTest && <Suspense fallback={null}><SpecialistTest onStart={onSpecialistTest} requiresAccount={!onReturn} /></Suspense>}
@@ -534,7 +605,7 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
               Escribir en el muro
             </Button>}
           </div>
-          <Feedback state={wall} />
+          <Feedback state={wall} skeleton="publicPosts" />
           {wall.data?.length ? (
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {wall.data.map((post) => (
@@ -600,21 +671,22 @@ function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <main className="auth-page">
+    <main className="auth-page auth-public" data-layout={register ? "registration" : "access"}>
       <div className="auth-shell">
         <div className="auth-visual-panel">
           <div className="auth-visual-toolbar">
+            <Logo />
             <Button
               color="light"
               size="sm"
-              className="nav-ghost w-fit -ml-3"
+              className="nav-ghost w-fit"
               onClick={() => go("landing")}
             >
               <ArrowLeft size={16} className="mr-2" /> Volver
             </Button>
             <AccessibilityToggle />
           </div>
-          <Logo />
+          <span className="auth-kicker"><Heart size={18} aria-hidden="true" />Bienestar emocional</span>
           <h1 className="mt-8 max-w-sm font-title text-3xl font-bold leading-tight text-ink">
             {title}
           </h1>
@@ -623,18 +695,13 @@ function AuthFrame({
               {text}
             </div>
           )}
-          <img
-            className="fade-edges mx-auto mt-5 h-auto w-full max-w-36 md:max-w-56"
-            src={register ? "/aluna/register.png" : "/aluna/login.png"}
-            alt={register
-              ? "Ilustración de una persona usando su portátil con tranquilidad"
-              : "Ilustración de una persona respirando con los ojos cerrados"}
-            width={register ? 354 : 348}
-            height={register ? 426 : 570}
-          />
+          <picture className="auth-portrait">
+            <source media="(min-width: 56.25rem)" srcSet="/aluna/acompanamiento.webp" />
+            <img src={register ? "/aluna/register.png" : "/aluna/login.png"} alt="" width={1200} height={960} />
+          </picture>
         </div>
-        <div className="flex items-center justify-center p-5 md:p-10">
-          <Card className="soft-card w-full max-w-md">{children}</Card>
+        <div className="auth-form-panel">
+          <Card className="soft-card w-full">{children}</Card>
         </div>
       </div>
     </main>
@@ -748,7 +815,7 @@ function Auth({ view, go, enter }: {
   );
 
   if (view === "recover" && sent) return (
-    <div className="auth-page">
+    <div className="auth-page auth-public auth-completion">
       <Card className="soft-card auth-card text-center">
         <div className="success-ring mx-auto"><Mail size={30} /></div>
         <Title>Revisa tu correo</Title>
@@ -763,7 +830,10 @@ function Auth({ view, go, enter }: {
   const strength = fields.password.length < 8 ? 0 :
     fields.password.length >= 14 ? 3 : /\d/.test(fields.password) && /[^\p{L}\d]/u.test(fields.password) ? 2 : 1;
   return (
-    <AuthFrame go={go} register={register} title={register
+    <AuthFrame go={go} register={register}
+      text={register ? "Regístrate y confirma tu correo para acceder a tu espacio de bienestar."
+        : login ? "Orientación, sesiones con profesionales y recursos para cuidar tu salud emocional en el día a día." : undefined}
+      title={register
       ? "Crea tu cuenta y comienza tu camino de bienestar"
       : login ? "Bienvenido/a de nuevo" : "Recupera tu acceso"}>
       <h2 className="font-title text-xl font-bold text-ink">
@@ -773,14 +843,14 @@ function Auth({ view, go, enter }: {
         {register && <div className="auth-field-grid">
           {([["firstName", "Nombres", "given-name"], ["lastName", "Apellidos", "family-name"]] as const).map(([key, label, complete]) =>
             <div key={key}>
-              <Field label={label} htmlFor={`auth-${key}`}><TextInput {...input(key)} autoComplete={complete}
+              <Field label={label} htmlFor={`auth-${key}`}><TextInput {...input(key)} icon={UserRound} autoComplete={complete}
                 onChange={event => handleChange(key, event.target.value)} /></Field>
               {hint(key)}
             </div>
           )}
         </div>}
         <div>
-          <Field label="Correo electrónico" htmlFor="auth-email"><TextInput {...input("email")} type="email" autoComplete="email"
+          <Field label="Correo electrónico" htmlFor="auth-email"><TextInput {...input("email")} icon={Mail} type="email" autoComplete="email"
             placeholder="tu@correo.com" onChange={event => handleChange("email", event.target.value)} /></Field>
           {hint("email")}
         </div>
@@ -838,7 +908,7 @@ function Auth({ view, go, enter }: {
         <Button type="submit" disabled={busy} className="btn-primary w-full">
           {busy ? "Procesando…" : login ? "Iniciar sesión" : register ? "Crear cuenta" : "Enviar instrucciones"}
         </Button>
-        <div className="text-center text-sm text-muted">
+        <div className="auth-switch text-center text-sm text-muted">
           {login ? "¿Aún no tienes cuenta?" : "¿Ya tienes una cuenta?"}
           <Button type="button" color="light" size="xs" className="ml-1 inline-flex nav-ghost"
             onClick={() => go(login ? "register" : "login")}>
@@ -919,7 +989,10 @@ function Workspace({
   onResourcesOpened: () => void;
   initialQuestionnaireRequest: number;
 }) {
-  const [page, setPage] = useState(role === "student" && initialQuestionnaireRequest ? "Cuestionario inicial" : "Inicio");
+  // Keep a stable component identity while navigating. A ready module does
+  // not need another Suspense pass between the two loading states.
+  const [RolePage] = useState(() => preparedPage() ?? LazyRolePage);
+  const [page, setPage] = useState(() => role === "student" && initialQuestionnaireRequest ? "Cuestionario inicial" : restoredSection(role));
   const [query, setQuery] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [desktopNav, setDesktopNav] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
@@ -1011,6 +1084,14 @@ function Workspace({
     return () => window.removeEventListener("aluna:search", searchContent);
   }, [nav, footerNav]);
   const activePage = page === "Cuestionario inicial" || page.startsWith("Cuestionarios:") ? "Cuestionarios" : page === "Cuestionario" || page === "Actividades" ? "Bienestar" : page;
+  useEffect(() => {
+    // Never persist search terms, questionnaire identifiers or form content.
+    if (!allowedSection(role, activePage)) return;
+    try {
+      sessionStorage.setItem("aluna:section", activePage);
+      sessionStorage.setItem("aluna:layout", role === "admin" ? "metrics" : role === "professional" ? "agenda" : "wellbeing");
+    } catch { /* Optional. */ }
+  }, [role, activePage]);
   const go = (target: string) => leavePage(() => {
     setPage(target);
     setMobileNav(false);
@@ -1095,6 +1176,7 @@ function Workspace({
               color="light"
               className="icon-button nav-ghost relative"
               aria-label="Abrir notificaciones"
+              aria-busy={notifications.loading}
               aria-describedby={unread > 0 ? "aluna-unread-count" : undefined}
               onClick={() => go(role === "professional" ? "Consultas y alertas" : "Notificaciones")}
             >
@@ -1158,10 +1240,11 @@ function Workspace({
           <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={() => leavePage(onVisitLanding)}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
+          {notifications.error && <Feedback state={notifications} context="Notificaciones" />}
           {page === "Búsqueda" ? (
-            <Suspense fallback={null}><SearchResults query={query} /></Suspense>
+            <Suspense fallback={<WorkspaceFallback page={page} role={role} />}><SearchResults query={query} /></Suspense>
           ) : (
-            <Suspense fallback={null}>
+            <Suspense fallback={<WorkspaceFallback page={page} role={role} />}>
               <QuestionnaireExitContext.Provider value={questionnaireExit}>
                 <RolePage role={role} page={page} navigate={go} />
               </QuestionnaireExitContext.Provider>
@@ -1175,7 +1258,10 @@ function Workspace({
 
 export default function App({ children }: { children?: ReactNode }) {
   const [publicView, setPublicView] = useState<PublicView>("landing");
-  const [role, setRole] = useState<Role | null>(null);
+  // undefined = checking, null = anonymous, Role = verified by the API.
+  const [role, setRole] = useState<Role | null | undefined>(undefined);
+  const sessionResolved = useRef(false);
+  const [restoring, setRestoring] = useState(false);
   const [resourcesRequested, requestResources] = useState(false);
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
@@ -1189,6 +1275,8 @@ export default function App({ children }: { children?: ReactNode }) {
   const [sessionAttempt, setSessionAttempt] = useState(0);
   useEffect(() => {
     let active = true;
+    const expected = document.documentElement.hasAttribute("data-aluna-restore");
+    setRestoring(expected);
     setStartupError("");
     setStartupRetryable(false);
     const url = new URL(window.location.href);
@@ -1201,19 +1289,29 @@ export default function App({ children }: { children?: ReactNode }) {
       url.hash = fragment.toString();
       window.history.replaceState({}, "", url);
     }
-    authService
-      .me({ allowAnonymous: true })
+    checkSession()
       .then((u) => {
-        if (active) setRole(u.role);
+        if (!active || sessionResolved.current) return;
+        sessionResolved.current = true;
+        markWorkspace(true);
+        setRole(u.role);
       })
       .catch((error: unknown) => {
-        if (active && (!(error instanceof HttpError) || error.status !== 401)) {
-          setStartupError((error as Error).message);
-          setStartupRetryable(error instanceof HttpError ? error.retryable : true);
+        if (!active || sessionResolved.current) return;
+        if (error instanceof HttpError && error.status === 401) {
+          sessionResolved.current = true;
+          markWorkspace(false);
+          setRole(null);
+          if (expected) setPublicView("login");
+          return;
         }
+        setStartupError((error as Error).message);
+        setStartupRetryable(error instanceof HttpError ? error.retryable : true);
       });
     const expired = () => {
+      sessionResolved.current = true;
       authService.clearSession();
+      markWorkspace(false);
       setRole(null);
       setVisitingLanding(false);
       requestInitialQuestionnaire(0);
@@ -1228,6 +1326,9 @@ export default function App({ children }: { children?: ReactNode }) {
       window.removeEventListener("aluna:profile", updated);
     };
   }, [sessionAttempt]);
+  useEffect(() => {
+    if (role !== undefined) document.documentElement.removeAttribute("data-aluna-restore");
+  }, [role]);
   useEffect(() => {
     if (!role || !currentUser) return;
     return watchIdleSession(
@@ -1260,6 +1361,7 @@ export default function App({ children }: { children?: ReactNode }) {
             void authService
               .logout()
               .then(() => {
+                markWorkspace(false);
                 setRole(null);
                 setVisitingLanding(false);
                 requestInitialQuestionnaire(0);
@@ -1293,7 +1395,12 @@ export default function App({ children }: { children?: ReactNode }) {
         requestResources(false);
       }
       setPublicView(view);
-    }} enter={setRole} />;
+    }} enter={(authenticatedRole) => {
+      sessionResolved.current = true;
+      markWorkspace(true);
+      setStartupError("");
+      setRole(authenticatedRole);
+    }} />;
   }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, resourcesRequested, startupError, startupRetryable, retrySession]);
 
   if (reset)
@@ -1347,8 +1454,17 @@ export default function App({ children }: { children?: ReactNode }) {
 
   return (
     <InteractionShell>
-      {startupError && publicView !== "landing" && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
-      {screen}
+      {role === undefined && publicView === "landing" && (
+        <div className="session-preview">
+          {startupError && <main className="mx-auto max-w-6xl p-6">
+            <Feedback state={{ error: startupError, reload: retrySession }} />
+          </main>}
+        </div>
+      )}
+      {!(role === undefined && restoring && publicView === "landing") && <div className="session-public">
+        {startupError && publicView !== "landing" && <Feedback state={{ error: startupError, retryable: startupRetryable, reload: retrySession }} />}
+        {screen}
+      </div>}
     </InteractionShell>
   );
 }

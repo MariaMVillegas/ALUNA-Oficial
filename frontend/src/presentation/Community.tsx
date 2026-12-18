@@ -1,3 +1,4 @@
+import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useState } from "react";
 import "./wall-composer.css";
 import { StoryPlayer, storyAudioUrl, storyCover } from "./StoryPlayer";
@@ -40,7 +41,6 @@ export function Wall() {
         Tu nombre no se muestra a otros participantes. Las publicaciones y
         comentarios se revisan antes de publicarse.
       </p>
-      <Feedback state={data} />
       <Feedback state={action} />
       <div className="live-actions">
         <Field label="Buscar publicación">
@@ -90,7 +90,8 @@ export function Wall() {
         </div>
         <span className="wall-result" role="status" aria-live="polite">{phase === "success" ? "Publicación enviada a moderación." : phase === "error" ? (publish.error || "Revisa el contenido antes de enviar.") : ""}</span>
       </form>
-      <Empty items={rows} />
+      <Feedback state={data} skeleton="posts" />
+      <Empty items={data.data && rows} />
       {rows.map((p) => (
         <article className="live-row community-post" key={p.id}>
           <div className="community-post-heading">
@@ -159,9 +160,9 @@ function Comments({ id }: { id: string }) {
   const rows = data.data?.items ?? [];
   return (
     <div>
-      <Feedback state={data} />
+      <Feedback state={data} skeleton="contacts" />
       <Feedback state={action} />
-      <Empty items={rows} message="Todavía no hay comentarios en esta publicación." />
+      <Empty items={data.data && rows} message="Todavía no hay comentarios en esta publicación." />
       {rows.map((c) => (
         <p className="live-row" key={c.id}>
           <span translate="no">{c.body}</span> · {statusLabel[c.status]}
@@ -207,6 +208,7 @@ export function Moderation() {
               ][i]
             }
           </h3>
+          {data.loading && !data.data && <SkeletonScreen variant="records" />}
           <Empty items={data.data?.[kind] || null} />
           {data.data?.[kind].map((p) => (
             <div className="live-row" key={p.id}>
@@ -302,7 +304,6 @@ export function Content({
   </>;
   return (
     <Panel title={kind === "story" ? "Cuentos para tu bienestar" : "Recursos"}>
-      <Feedback state={data} />
       <Feedback state={action} />
       <Feedback state={favoriteSync.state} />
       <div className="live-actions catalog-toolbar">
@@ -417,6 +418,7 @@ export function Content({
         <button type="button" aria-pressed={!category} onClick={() => { setCategory(""); setPage(1); }}>Todas las categorías</button>
         {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(name); setPage(1); }}>{name}</button>)}
       </div>}
+      <Feedback state={data} skeleton={kind === "story" ? "stories" : "resources"} />
       {data.data && !data.loading && !data.error && !visibleRows.length && <>
         <Empty items={visibleRows} message="No se encontraron resultados." />
         {(query || search || category || favorites) && <div className="live-actions">

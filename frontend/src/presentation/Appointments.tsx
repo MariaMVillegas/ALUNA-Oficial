@@ -1,7 +1,9 @@
+import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Tabs, TabItem, type TabsRef } from "flowbite-react";
 import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, GraduationCap, History, Search, ShieldCheck, UserRound, UsersRound, Video } from "lucide-react";
 import { dataService, currentUser } from "../application/services";
+import { HttpError } from "../infrastructure/http";
 import { useLoad, useAction } from "../application/hooks";
 import { dateLabel, type DirectoryProfessional, type Role, type Row } from "../domain/models";
 import { dayInLima, formatDate, formatTime, parseDateTime } from "../i18n/formats";
@@ -33,6 +35,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
   const [motive, setMotive] = useState("");
+  const [invalidMotive, setInvalidMotive] = useState(false);
   const [step, setStep] = useState(0);
   const stepHeading = useRef<HTMLHeadingElement>(null);
 
@@ -97,13 +100,31 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
     const source = event.nativeEvent.submitter;
     const data = new FormData(event.currentTarget);
     void action.run(async () => {
-      await dataService.add("appointments", { slot_id: selection.id, motive: data.get("motive") });
+      try {
+        await dataService.add("appointments", { slot_id: selection.id, motive: data.get("motive") });
+      } catch (error) {
+        if (error instanceof HttpError) {
+          if (error.status === 404 || error.status === 409) {
+            setSlot("");
+            setDay("");
+            move(1);
+            void slots.reload();
+            throw new Error(error.message === "Ya tienes una cita en ese horario."
+              ? "Ya tienes una cita en ese horario. Elige otra hora."
+              : "Ese horario ya no está disponible. Elige otro.");
+          }
+          if (error.retryable) {
+            throw new Error("No pudimos confirmar la reserva. Revisa Próximas citas antes de volver a intentarlo.");
+          }
+        }
+        throw error;
+      }
       onBooked({ name: person.name, schedule: dateLabel(selection.starts_at), modality: selection.modality });
       setSlot("");
       setDay("");
       setMotive("");
       setStep(0);
-      await refresh();
+      void refresh();
       goUpcoming();
     }, "Cita reservada.", "success", source ?? undefined);
   }
@@ -147,7 +168,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
           <input type="search" value={search} placeholder="Buscar por nombre o apellido…" onChange={(event) => setSearch(event.target.value)} />
         </label>
       </div>
-      <Feedback state={professionals} />
+      <Feedback state={professionals} skeleton="people" />
       {professionals.data && <Empty items={matches}
         message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
       {!!matches.length && <ul className="booking-people-list">
@@ -205,7 +226,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
 
       {step === 1 && <>
         <h3 ref={stepHeading} tabIndex={-1}>Elige un horario</h3>
-        <Feedback state={slots} />
+        <Feedback state={slots} skeleton="slots" />
         {!!dates.size && <fieldset className="appointment-picker">
           <legend>Calendario de disponibilidad</legend>
           <div className="appointment-calendar booking-dates">
@@ -216,7 +237,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
             </button>)}
           </div>
         </fieldset>}
-        {slots.data && !hours.length && <p className="aluna-empty" role="status">No hay horarios disponibles para esta selección.</p>}
+        {slots.data && !slots.loading && !slots.error && !hours.length && <p className="aluna-empty" role="status">No hay horarios disponibles. Prueba otra fecha o profesional.</p>}
         <form className="booking-form" onSubmit={(event) => {
           event.preventDefault();
           if (person && selection && !slots.loading) move(2);
@@ -229,7 +250,12 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
               </option>)}
             </select>
           </Field>
-          <Field label="Motivo de la cita"><input name="motive" aria-describedby="motive-help" value={motive} onChange={(event) => setMotive(event.target.value)} maxLength={500} required /></Field>
+          <Field label="Motivo de la cita"><input name="motive" aria-describedby={invalidMotive ? "motive-error motive-help" : "motive-help"}
+            aria-invalid={invalidMotive} value={motive}
+            onChange={(event) => { setMotive(event.target.value); setInvalidMotive(false); }}
+            onInvalid={(event) => { event.preventDefault(); setInvalidMotive(true); event.currentTarget.focus(); }}
+            pattern=".*\S.*" maxLength={500} required /></Field>
+          {invalidMotive && <p className="auth-field-error" id="motive-error" role="alert">Escribe brevemente el motivo de tu cita.</p>}
           <p id="motive-help" className="text-sm text-muted">Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.</p>
           <div className="booking-actions">
             <button type="button" className="booking-secondary" onClick={() => move(0)}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
@@ -434,11 +460,12 @@ export function Appointments({
           </TabItem>
           <TabItem title="Próximas citas" icon={Clock}>
           <div className="student-appointment-stack">
-          <Feedback state={list} />
+          <Feedback state={list} skeleton="upcoming" />
           {next ? renderStudentCard(next, true) : list.data && <div className="student-appointment student-appointment-featured" role="status"><p>No tienes citas próximas.</p></div>}
           <details className="disclosure-section">
-            <summary>Otras citas ({others.length}) <ChevronDown size={18} aria-hidden="true" /></summary>
+            <summary>Otras citas {list.data && `(${others.length})`} <ChevronDown size={18} aria-hidden="true" /></summary>
             <div className="student-disclosure-body">
+              {list.loading && !list.data && <SkeletonScreen variant="appointments" />}
               <Empty items={list.data && others} message="No hay más citas programadas." />
               {others.map((item) => renderStudentCard(item))}
             </div>
@@ -446,6 +473,7 @@ export function Appointments({
           <details className="disclosure-section">
             <summary>Calendario de citas <ChevronDown size={18} aria-hidden="true" /></summary>
             <div className="student-disclosure-body">
+              {list.loading && !list.data && <SkeletonScreen variant="slots" />}
               <Empty items={list.data && upcoming} message="No hay citas próximas en el calendario." />
               <AppointmentCalendar appointments={upcoming} />
               {!!upcoming.length && <ul className="student-calendar-list">
@@ -459,8 +487,8 @@ export function Appointments({
           </TabItem>
           <TabItem title="Historial" icon={History}>
           <Panel title="Historial de citas" className="student-appointment-stack">
-          <Feedback state={list} />
-          <Empty items={rows} message="Todavía no tienes citas registradas." />
+          <Feedback state={list} skeleton="appointments" />
+          <Empty items={list.data && rows} message="Todavía no tienes citas registradas." />
           {rows.map((item) => renderStudentCard(item))}
           {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
           <button type="button" onClick={refresh}>Actualizar</button>
@@ -474,7 +502,6 @@ export function Appointments({
             : "Historial de citas"
         }
       >
-        <Feedback state={list} />
         {!care && role === "professional" && (
           <form
             onSubmit={(e) => {
@@ -514,7 +541,8 @@ export function Appointments({
             <button className="aluna-button-primary" disabled={action.busy}>Publicar horario</button>
           </form>
         )}
-        <Empty items={rows} message="Todavía no tienes citas registradas." />
+        <Feedback state={list} skeleton="schedule" />
+        <Empty items={list.data && rows} message="Todavía no tienes citas registradas." />
         {rows.map((a) => (
           <article className="live-row appointment-item" key={a.id}>
             <div className="appointment-item-heading"><span className="aluna-icon-tile"><CalendarDays size={19} aria-hidden="true" /></span><strong translate="no">
@@ -559,6 +587,7 @@ export function Appointments({
         {!care && role === "professional" && (
           <details>
             <summary>Horarios libres publicados</summary>
+            <Feedback state={slots} skeleton="summaries" />
             {slots.data
               ?.filter((s) => s.professional_id === currentUser?.id)
               .map((s) => (
@@ -596,7 +625,7 @@ function Notes({ id, close }: { id: string; close: () => void }) {
     action = useAction();
   return (
     <Panel title="Notas de atención">
-      <Feedback state={data} />
+      <Feedback state={data} skeleton="form" />
       <Feedback state={action} />
       {data.data && (
         <form
@@ -648,11 +677,11 @@ export function Patients() {
   const rows = data.data?.items ?? [];
   return (
     <Panel title="Mis pacientes">
-      <Feedback state={data} />
       <Field label="Buscar paciente">
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
       </Field>
-      <Empty items={rows} />
+      <Feedback state={data} skeleton="contacts" />
+      <Empty items={data.data && rows} />
       {rows.map((u) => (
         <div className="live-row" key={u.id}>
           <strong>{u.name}</strong>

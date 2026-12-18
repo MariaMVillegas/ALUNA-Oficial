@@ -21,10 +21,17 @@ const { code, heading, description, action } = Astro.props;
       <p class="recovery-code">{code}</p>
       <h1 id="recovery-title">{heading}</h1>
       <p>{description}</p>
-      <a class="recovery-action" href="/">{action}</a>
+      <div class="flex flex-wrap items-center gap-3">
+        <a class="recovery-action" href="/">{action}</a>
+        <button type="button" class="font-bold text-primary-deep underline" data-retry-page>Reintentar</button>
+      </div>
     </section>
   </main>
 </Layout>
+
+<script>
+  document.querySelector("[data-retry-page]")?.addEventListener("click", () => window.location.reload());
+</script>
 
 <style>
   .recovery-page {

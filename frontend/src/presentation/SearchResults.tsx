@@ -42,7 +42,7 @@ export function SearchResults({ query }: { query: string }) {
   return (
     <Panel title="Resultados de búsqueda">
       <p>Consulta: <span translate="no">{query}</span></p>
-      <Feedback state={data} />
+      <Feedback state={data} skeleton="results" />
       <Feedback state={favoriteSync.state} />
       {data.data !== null && (
         <>

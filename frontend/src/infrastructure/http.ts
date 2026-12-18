@@ -92,7 +92,7 @@ export async function http<T = any>(
         0,
       );
     throw new HttpError(
-      "No se pudo conectar con el servidor. Puede estar iniciándose o la conexión estar bloqueada; comprueba tu conexión e inténtalo de nuevo.",
+      "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.",
       0,
     );
   } finally {

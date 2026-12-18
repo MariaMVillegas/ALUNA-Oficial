@@ -1,0 +1,150 @@
+/* Public home only. The color and shadow tokens follow the current appearance. */
+.aluna-landing .public-nav {
+  gap: .75rem clamp(.75rem, 1.25vw, 1.25rem);
+  padding-block: 1rem;
+}
+.aluna-landing .landing-nav-links a {
+  gap: .5rem;
+  padding-inline: clamp(.45rem, .85vw, .85rem);
+  line-height: 1.35;
+}
+.aluna-landing :is(.landing-nav-links, .landing-nav-actions, .aluna-intro, .specialist-test) svg {
+  flex-shrink: 0;
+  stroke-width: 2;
+}
+.aluna-landing :is(.landing-nav-actions, .aluna-intro, .specialist-test) button {
+  border-radius: .875rem;
+  font-weight: 800;
+  line-height: 1.35;
+  height: auto;
+  padding-block: .8rem;
+}
+.aluna-landing .landing-nav-actions .btn-secondary { box-shadow: var(--aluna-shadow); }
+.aluna-landing main .aluna-intro {
+  min-height: auto;
+  align-items: center;
+  gap: clamp(1.25rem, 2.2vw, 2rem);
+  padding: clamp(1.25rem, 3.8vw, 3.5rem);
+  box-shadow: var(--aluna-shadow);
+}
+.aluna-landing .intro-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .45rem .85rem;
+  border-radius: .875rem;
+  background: var(--color-lavender);
+  color: var(--color-primary-deep);
+  font-weight: 800;
+  font-size: .9375rem;
+}
+.aluna-landing .aluna-intro h1 {
+  max-width: none;
+  margin-block-start: clamp(1rem, 1.6vw, 1.5rem);
+  font-size: clamp(2rem, 3.48vw, 3.15rem);
+  line-height: 1.16;
+  letter-spacing: -.042em;
+  overflow-wrap: anywhere;
+}
+.aluna-landing .intro-localized, html:lang(qu) .aluna-landing .intro-es { display: none; }
+html:lang(qu) .aluna-landing .intro-localized { display: inline; }
+.aluna-landing .intro-highlight {
+  background: var(--color-lavender);
+  border-radius: .32em;
+  padding-inline: .13em;
+  white-space: nowrap;
+}
+.aluna-landing .aluna-intro > div:first-child > p {
+  max-width: 46ch;
+  margin-top: 1.35rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.aluna-landing .aluna-intro .mt-6 { margin-top: 1.75rem; }
+.aluna-landing .aluna-intro button { min-height: 3.2rem; padding-inline: 1.2rem; }
+.aluna-landing .intro-photo {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1.2;
+}
+.aluna-landing .intro-photo::before {
+  content: "";
+  position: absolute;
+  inset: 1% 2% 0 0;
+  background: var(--color-lavender);
+  border-radius: 42% 58% 30% 70% / 59% 32% 68% 41%;
+  transform: rotate(-6deg);
+  z-index: -1;
+}
+.aluna-landing .intro-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 58% 42%;
+  clip-path: url(#landing-portrait);
+}
+.aluna-landing .specialist-test {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 15rem);
+  gap: clamp(1rem, 2vw, 1.75rem);
+  margin-top: clamp(1.25rem, 2.7vw, 2.5rem);
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+  box-shadow: var(--aluna-shadow);
+}
+.aluna-landing .specialist-test h2 { font-size: clamp(1.375rem, 2vw, 1.875rem); line-height: 1.25; }
+.aluna-landing .specialist-test .icon-tile { width: 4rem; height: 4rem; border-radius: 1.25rem; }
+.aluna-landing .specialist-test .nav-ghost { border: 1px solid currentColor !important; min-height: 3rem; }
+.aluna-landing main > section[id] { margin-block-start: clamp(2.5rem, 4.6vw, 4.25rem); }
+.aluna-landing main :is(h2, h3) { letter-spacing: -.025em; text-wrap: balance; }
+.aluna-landing .landing-card-grid { margin-top: 1.5rem; gap: clamp(1rem, 1.8vw, 1.5rem); }
+.aluna-landing main .soft-card > div { justify-content: flex-start; }
+.aluna-landing .landing-info-card > div { gap: .75rem; padding: clamp(1.15rem, 2vw, 1.75rem); }
+.aluna-landing main .soft-card :is(.icon-tile, .landing-resource-icon) {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 1rem;
+  margin-bottom: .35rem;
+}
+.aluna-landing .landing-info-card h3 { font-size: clamp(1.1rem, 1.4vw, 1.25rem); line-height: 1.35; }
+.aluna-landing .landing-info-card p { text-wrap: pretty; }
+html[data-appearance="high"] .aluna-landing :is(.intro-label, .intro-highlight, .icon-tile, .landing-resource-icon, .landing-nav-links a:hover) {
+  background: var(--color-page);
+  color: var(--color-primary);
+  outline: 1px solid currentColor;
+}
+html[data-appearance="high"] .aluna-landing :is(.specialist-test, .landing-about, #recursos .soft-card) {
+  background: var(--color-surface) !important;
+  box-shadow: none;
+}
+@media (min-width: 48rem) {
+  .aluna-landing main .aluna-intro {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline-end: clamp(1rem, 1.9vw, 1.75rem);
+    padding-block: clamp(2rem, 2.7vw, 2.5rem);
+  }
+}
+@media (min-width: 48rem) and (max-width: 70rem) {
+  .aluna-landing .intro-photo { aspect-ratio: .85; }
+  .aluna-landing .aluna-intro .mt-6 { display: grid; }
+  .aluna-landing .aluna-intro button { width: 100%; }
+}
+@media (min-width: 40rem) and (max-width: 63.999rem) {
+  .aluna-landing :is(.landing-card-grid, #acompanamiento > div.grid) > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 55rem) {
+  .aluna-landing .specialist-test { grid-template-columns: auto minmax(0, 1fr); }
+  .aluna-landing .specialist-test > div:last-child { grid-column: 1 / -1; justify-items: center; }
+  .aluna-landing .specialist-test button { min-width: min(15rem, 100%); }
+}
+@media (max-width: 47.999rem) {
+  .aluna-landing .intro-photo { aspect-ratio: 1.42; }
+  .aluna-landing .aluna-intro .mt-6 { margin-top: 1.25rem; }
+  .aluna-landing .aluna-intro h1 { font-size: clamp(1.85rem, 7.8vw, 2.5rem); }
+  .aluna-landing .aluna-intro > div:first-child > p { margin-top: 1rem; }
+}
+@media (max-width: 39.999rem) {
+  .aluna-landing .specialist-test { grid-template-columns: minmax(0, 1fr); text-align: center; justify-items: center; }
+  .aluna-landing .specialist-test .icon-tile { width: 3.25rem; height: 3.25rem; border-radius: 1rem; }
+  .aluna-landing .specialist-test > div:last-child, .aluna-landing .specialist-test button { width: 100%; }
+}
