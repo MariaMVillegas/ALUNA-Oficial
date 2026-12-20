@@ -1,5 +1,6 @@
+import { useViewState, Back, useExitGuard } from "./navigation";
 import { SkeletonScreen } from "./Skeletons";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Card, Checkbox, ListGroup, Progress, Radio, Select } from "flowbite-react";
 import { ArrowLeft, ArrowRight, Brain, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Clock3, House, LayoutGrid, LockKeyhole, Play, UsersRound, type LucideIcon } from "lucide-react";
 import {
@@ -7,7 +8,7 @@ import {
 } from "../application/evaluations";
 import { useAction, useLoad } from "../application/hooks";
 import { dateLabel, questions as originalQuestions } from "../domain/models";
-import { Panel, Feedback, Confirm, StatusBadge, QuestionnaireExitContext } from "./ui";
+import { Panel, Feedback, Confirm, StatusBadge } from "./ui";
 import { parseDateTime } from "../i18n/formats";
 import "./student-questionnaires.css";
 
@@ -115,12 +116,11 @@ function QuestionnaireEmpty({ icon: Icon, children }: { icon: LucideIcon; childr
   </div>;
 }
 
-function Wizard({ item, close, reload, navigate }: { item: Submission; close: () => void; reload: () => Promise<void>; navigate: (page: string) => void }) {
+function Wizard({ item, close, onSaved, navigate }: { item: Submission; close: () => void; onSaved: (updated: Submission, finished: boolean) => Promise<void>; navigate: (page: string) => void }) {
   const questions = getQuestions(item);
   const [answers, setAnswers] = useState(() => fromJSON(item.answers));
   const [savedAnswers, setSavedAnswers] = useState(answers);
   const [destination, setDestination] = useState<() => void>();
-  const exitGuard = useContext(QuestionnaireExitContext);
   const [step, setStep] = useState(() => Math.max(0, answers.findIndex((value) => value === null)));
   const [revision, setRevision] = useState(item.revision);
   const [confirm, setConfirm] = useState(false);
@@ -140,24 +140,7 @@ function Wizard({ item, close, reload, navigate }: { item: Submission; close: ()
     if (dirty) setDestination(() => next);
     else next();
   }
-  function returnToHistory() {
-    void reload();
-    close();
-  }
-  useLayoutEffect(() => {
-    if (!exitGuard || finished) return;
-    exitGuard.current = (next) => leave(() => { returnToHistory(); next(); });
-    return () => { exitGuard.current = null; };
-  });
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useExitGuard(() => dirty || action.busy, leave);
   const save = async (finish: boolean, next?: number) => {
     const ok = await action.run(async () => {
       const result = await service.save(item.id, { answers, revision, finish, ...(!general && finish ? { shareResponses: consent } : {}) });
@@ -167,8 +150,8 @@ function Wizard({ item, close, reload, navigate }: { item: Submission; close: ()
         setConfirm(false);
         setFinished(true);
       } else if (next !== undefined) setStep(next);
+      await onSaved({ ...item, answers, revision: result.revision }, finish);
     }, finish ? "Evaluación enviada." : "Avance guardado.");
-    if (ok && finish) await reload();
     return ok;
   };
   if (finished) return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
@@ -178,6 +161,7 @@ function Wizard({ item, close, reload, navigate }: { item: Submission; close: ()
     <Button type="button" className="student-questionnaire-secondary" onClick={() => navigate("Recursos")}>Explorar recursos de bienestar</Button>
   </Card>;
   return <Card theme={cardTheme} className="student-questionnaire-card student-questionnaire-wizard">
+    <Back label="Volver a cuestionarios" disabled={action.busy} onClick={() => leave(close)} />
     <QuestionnaireHeading icon={ClipboardList} title={evaluationTitle(item)} />
     <p>{general ? "Participar es voluntario. Al enviar el cuestionario, el equipo profesional activo de ALUNA podrá consultar tus respuestas." : "Participar es voluntario. Tu evaluación solo se comparte si autorizas el acceso."}</p>
     <Feedback state={action} />
@@ -208,7 +192,6 @@ function Wizard({ item, close, reload, navigate }: { item: Submission; close: ()
       </div>
       <div>
         <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => void save(false)}>Guardar avance</Button>
-        <Button type="button" className="student-questionnaire-secondary" disabled={action.busy} onClick={() => leave(returnToHistory)}>Volver al historial</Button>
       </div>
     </div>
     {destination && <Confirm message="Tienes respuestas sin guardar. ¿Qué deseas hacer?"
@@ -239,24 +222,35 @@ export function InitialQuestionnaire({ navigate }: { navigate: (page: string) =>
 export function StudentQuestionnaires({ initialId, navigate }: { initialId?: string; navigate: (page: string) => void }) {
   const data = useLoad(service.student);
   const action = useAction();
-  const [selected, select] = useState(initialId);
-  const [category, setCategory] = useState("");
-  const [filter, setFilter] = useState("");
+  const [selected, select] = useViewState("Questionnaires.selected", initialId, true);
+  const [category, setCategory] = useViewState("Questionnaires.category", "");
+  const [filter, setFilter] = useViewState("Questionnaires.filter", "");
   const [share, setShare] = useState(false);
   const result = data.data;
-  const item = result?.history.find((row) => row.id === selected);
+  // Keep successful saves current for Back/Forward without refetching on every step.
+  const updates = useRef(new Map<string, Submission>());
+  const original = result?.history.find((row) => row.id === selected);
+  const update = original && updates.current.get(original.id);
+  const item = original?.state === "draft" && update && update.revision > original.revision ? update : original;
   // Keep the current wizard mounted to show its confirmation after refresh.
   const [editing, setEditing] = useState<Submission>();
-  const draft = editing ?? (item?.state === "draft" ? item : undefined);
+  useLayoutEffect(() => { setEditing(undefined); setShare(false); }, [selected]);
+  const draft = (editing?.id === selected ? editing : undefined) ?? (item?.state === "draft" ? item : undefined);
   const close = () => { select(undefined); setEditing(undefined); setShare(false); };
-  if (selected && data.loading && !result) return <Panel title="Cuestionarios">
+  if (selected && !item && !draft) return <Panel title="Cuestionarios">
+    <Back label="Volver a cuestionarios" onClick={close} />
     <Feedback state={data} skeleton="question" />
   </Panel>;
-  if (draft) return <Wizard key={draft.id} item={draft} navigate={navigate} close={close} reload={async () => { setEditing(draft); await data.reload(); }} />;
+  if (draft) return <Wizard key={draft.id} item={draft} navigate={navigate} close={close} onSaved={async (updated, finished) => {
+    if (!finished) { updates.current.set(updated.id, updated); return; }
+    updates.current.delete(updated.id);
+    setEditing(updated);
+    await data.reload();
+  }} />;
   if (item && result) {
     const active = result.consents.filter((consent) => consent.submission_id === item.id && !consent.revoked_at && !consent.ended_at);
     const audience = item.creator_name || "el equipo profesional activo de Aluna";
-    return <Panel title={evaluationTitle(item)}><p>{when(item)}</p><AnswerList item={item} />
+    return <Panel title={evaluationTitle(item)}><Back label="Volver a cuestionarios" onClick={close} /><p>{when(item)}</p><AnswerList item={item} />
       {result.recommendations.filter((rec) => rec.id_subm === item.id).map((rec) => <section className="evaluation-recommendation" key={rec.id}>
         <h3>Recomendación compartida</h3><p translate="no" className="live-content">{rec.recommendation}</p>
         {rec.activity && <p>{rec.activity}</p>}{rec.suggest_appointment && <button onClick={() => navigate("Mis citas")}>Consultar horarios de cita</button>}
@@ -271,7 +265,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
           await service.share(item.id); setShare(false); await data.reload();
         }, "Acceso autorizado.")}>Compartir evaluación</button>
       </div>}
-      <button onClick={close}>Volver al historial</button>
+
     </Panel>;
   }
   const categories = [...new Set([...(result?.catalog ?? []).map((v) => v.category), ...(result?.history ?? []).map((v) => v.category ?? "Bienestar emocional")])];

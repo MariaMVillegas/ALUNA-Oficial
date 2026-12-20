@@ -1,4 +1,5 @@
-import { createContext, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useExitGuard } from "./navigation";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
 import { SkeletonScreen, type SkeletonVariant } from "./Skeletons";
@@ -182,7 +183,7 @@ function editorValues(form: HTMLFormElement) {
   return JSON.stringify([fields, form.dataset.editorState]);
 }
 
-export function useEditorGuard() {
+export function useEditorGuard(autoFocus = true) {
   const form = useRef<HTMLFormElement | null>(null);
   const initial = useRef("");
   const [pending, setPending] = useState<() => void>();
@@ -196,23 +197,21 @@ export function useEditorGuard() {
   const ref = useCallback((element: HTMLFormElement | null) => {
     form.current = element;
     initial.current = element ? editorValues(element) : "";
-    if (element) requestAnimationFrame(() => {
+    if (element && autoFocus) requestAnimationFrame(() => {
       if (form.current === element) focus();
     });
-  }, [focus]);
+  }, [focus, autoFocus]);
   function leave(next: () => void) {
     if (form.current && editorValues(form.current) !== initial.current) setPending(() => next);
     else next();
   }
+  useExitGuard(() => !!form.current && editorValues(form.current) !== initial.current, leave);
   const dialog = pending && <Confirm busy={false} message="Hay cambios sin guardar. ¿Quieres descartarlos?"
     cancelLabel="Seguir editando" confirmLabel="Descartar cambios"
     onCancel={() => setPending(undefined)}
     onConfirm={() => { setPending(undefined); pending(); }} />;
   return { ref, focus, leave, dialog };
 }
-
-export type QuestionnaireExit = (next: () => void) => void;
-export const QuestionnaireExitContext = createContext<RefObject<QuestionnaireExit | null> | null>(null);
 
 export function Confirm({
   message,

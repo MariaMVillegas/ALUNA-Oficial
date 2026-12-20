@@ -1,3 +1,4 @@
+import { useViewState, Back, useExitGuard, useFormChanges } from "./navigation";
 import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useState } from "react";
 import "./wall-composer.css";
@@ -9,11 +10,11 @@ import { normalizeSearch } from "../application/search";
 import { dateLabel, statusLabel, type Role, type Row } from "../domain/models";
 import { Panel, Field, Feedback, Empty, Pagination, StatusBadge, useEditorGuard } from "./ui";
 export function Wall() {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [category, setCategory] = useState("");
+  const [page, setPage] = useViewState("Community.wall.page", 1);
+  const [query, setQuery] = useViewState("Community.wall.query", "");
+  const [search, setSearch] = useViewState("Community.wall.search", "");
+  const [status, setStatus] = useViewState("Community.wall.status", "");
+  const [category, setCategory] = useViewState("Community.wall.category", "");
   const data = useLoad(
     () => dataService.postsPage({ page, pageSize: 25, q: search, status, category }),
     [page, search, status, category],
@@ -21,11 +22,16 @@ export function Wall() {
   const action = useAction();
   const publish = useAction();
   const [body, setBody] = useState("");
+  useExitGuard(() => !!body.trim());
   const [phase, setPhase] = useState<"idle" | "pending" | "success" | "error">("idle");
-  const [comments, setComments] = useState<string | null>(null),
-    [report, setReport] = useState<string | null>(null);
+  const [thread, setThread] = useViewState<{ id: string; report: boolean } | null>("wall.thread", null, "inline");
+  const threadChanges = useFormChanges();
+  const comments = thread && !thread.report ? thread.id : null;
+  const report = thread?.report ? thread.id : null;
+  const closeThread = () => threadChanges.leave(() => setThread(null));
   const rows = data.data?.items ?? [];
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
@@ -117,23 +123,25 @@ export function Wall() {
             </button>
             <button
               aria-expanded={comments === p.id}
-              onClick={() => setComments(comments === p.id ? null : p.id)}
+              onClick={() => threadChanges.leave(() => setThread(comments === p.id ? null : { id: p.id, report: false }))}
             >
               <MessageCircle size={17} aria-hidden="true" /> Comentarios
             </button>
-            <button aria-expanded={report === p.id} onClick={() => setReport(report === p.id ? null : p.id)}>
+            <button aria-expanded={report === p.id} onClick={() => threadChanges.leave(() => setThread(report === p.id ? null : { id: p.id, report: true }))}>
               <Flag size={17} aria-hidden="true" /> Reportar
             </button>
           </div>
-          {comments === p.id && <Comments id={p.id} />}
+          {thread?.id === p.id && <Back onClick={closeThread} />}
+          {comments === p.id && <Comments id={p.id} changes={threadChanges} />}
           {report === p.id && (
-            <form
+            <form onChange={threadChanges.onChange}
               onSubmit={(e) => {
                 e.preventDefault();
                 const d = new FormData(e.currentTarget);
                 void action.run(async () => {
                   await dataService.report(p.id, String(d.get("reason")));
-                  setReport(null);
+                  threadChanges.saved();
+                  setThread(null);
                 }, "Reporte enviado.");
               }}
             >
@@ -153,8 +161,8 @@ export function Wall() {
     </Panel>
   );
 }
-function Comments({ id }: { id: string }) {
-  const [page, setPage] = useState(1);
+function Comments({ id, changes }: { id: string; changes: ReturnType<typeof useFormChanges> }) {
+  const [page, setPage] = useViewState("comments.page." + id, 1);
   const data = useLoad(() => dataService.commentsPage(id, page, 25), [id, page]);
   const action = useAction();
   const rows = data.data?.items ?? [];
@@ -168,13 +176,14 @@ function Comments({ id }: { id: string }) {
           <span translate="no">{c.body}</span> · {statusLabel[c.status]}
         </p>
       ))}
-      <form
+      <form onChange={changes.onChange}
         onSubmit={(e) => {
           e.preventDefault();
           const f = e.currentTarget;
           const body = String(new FormData(f).get("body"));
           void action.run(async () => {
             await dataService.comment(id, body);
+            changes.saved();
             f.reset();
             setPage(1);
             await data.reload();
@@ -257,16 +266,18 @@ export function Content({
   kind: "story" | "resource";
   role: Role;
 }) {
-  const [query, setQuery] = useState(""),
-    [search, setSearch] = useState(""),
-    [page, setPage] = useState(1),
-    [favorites, setFavorites] = useState(false),
-    [edit, setEdit] = useState<Row | null>(null),
-    [show, setShow] = useState(false);
+  const [query, setQuery] = useViewState("Community.query", ""),
+    [search, setSearch] = useViewState("Community.search", ""),
+    [page, setPage] = useViewState("Community.page", 1),
+    [favorites, setFavorites] = useViewState("Community.favorites", false),
+    [editor, setEditor] = useViewState<Row | "new" | null>("content.editor", null, "inline");
+  const edit = editor === "new" ? null : editor;
+  const show = !!editor;
+  const [resource, openResource] = useViewState("content.resource", "", "inline");
   const guard = useEditorGuard();
-  const cancel = () => guard.leave(() => { setShow(false); setEdit(null); });
-  const [selected, setSelected] = useState<string | null>(null);
-  const [category, setCategory] = useState("");
+  const cancel = () => guard.leave(() => setEditor(null));
+  const [selected, setSelected] = useViewState<string | null>("Community.selected", null, true);
+  const [category, setCategory] = useViewState("Community.category", "");
   const data = useLoad(
     () => dataService.contentPage({
       page,
@@ -287,6 +298,7 @@ export function Content({
   const visibleRows = favorites ? rows.filter((item) => item.favorite) : rows;
   const categories = data.data?.categories ?? [];
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
@@ -331,8 +343,7 @@ export function Content({
             className="aluna-button-primary"
             onClick={() => {
               if (show) return cancel();
-              setEdit(null);
-              setShow(true);
+              setEditor("new");
             }}
           >
             Crear contenido
@@ -359,12 +370,12 @@ export function Content({
               const input = { ...fields, url, kind, published: d.published === "on" };
               if (edit) await dataService.content(edit.id, input);
               else await dataService.add("content", input);
-              setShow(false);
-              if (!edit) setPage(1);
-              else await data.reload();
+              setEditor(null);
+              await data.reload();
             });
           }}
         >
+          <Back label="Volver al listado" onClick={cancel} disabled={action.busy} />
           <Field label="Título">
             <input
               name="title"
@@ -435,14 +446,15 @@ export function Content({
           {!item.published && <StatusBadge status="pending" label="Borrador" />}
           <h3 translate="no">{item.title}</h3>
           {item.body && <p className="catalog-summary" translate="no">{String(item.body).replace(/\s+/g, " ").trim()}</p>}
-          {kind === "story" ? <button type="button" className="rf21-open aluna-button-primary" onClick={() => setSelected(item.id)}>{storyAudioUrl(item.url) ? <Play size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}{storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}</button> : <details>
-            <summary>Leer contenido</summary>
+          {kind === "story" ? <button type="button" className="rf21-open aluna-button-primary" onClick={() => guard.leave(() => setSelected(item.id))}>{storyAudioUrl(item.url) ? <Play size={17} aria-hidden="true" /> : <BookOpen size={17} aria-hidden="true" />}{storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}</button> : <details open={resource === item.id}>
+            <summary onClick={e => { e.preventDefault(); guard.leave(() => openResource(resource === item.id ? "" : item.id)); }}>Leer contenido</summary>
+            <Back label="Volver al listado" onClick={() => openResource("")} />
             <p className="live-content" translate="no">{item.body}</p>
             {item.url && /^https?:\/\//i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>}
           </details>}
           {(role === "admin" || item.created_by === currentUser?.id) && <button type="button" onClick={() => {
             if (show && edit?.id === item.id) return guard.focus();
-            guard.leave(() => { setEdit(item); setShow(true); });
+            guard.leave(() => { setEditor(item); });
           }}>Editar / despublicar</button>}
         </div>
       </article>)}</div>}

@@ -1,3 +1,4 @@
+import { useViewState, Back } from "./navigation";
 import { SkeletonRows, SkeletonScreen } from "./Skeletons";
 import { useEffect, useState } from "react";
 import { accountService } from "../application/services";
@@ -23,22 +24,24 @@ import {
 export function Accounts({ role }: { role: Role }) {
   const professional = role === "professional";
   const guard = useEditorGuard();
-  const cancel = () => guard.leave(() => { setShow(false); setEditing(null); });
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
+  const cancel = () => guard.leave(() => setEditor(null));
+  const [page, setPage] = useViewState("Accounts.page", 1);
+  const [query, setQuery] = useViewState("Accounts.query", "");
+  const [search, setSearch] = useViewState("Accounts.search", "");
+  const [filter, setFilter] = useViewState("Accounts.filter", "all");
   const list = useLoad(
     () => accountService.list(role, { page, pageSize: 25, q: search, status: filter }),
     [role, page, search, filter],
   );
   const action = useAction();
-  const [editing, setEditing] = useState<User | null>(null),
-    [show, setShow] = useState(false),
-    [confirm, setConfirm] = useState<{ user: User; remove: boolean } | null>(
+  const [editor, setEditor] = useViewState<User | "new" | null>("accounts.editor", null, "inline");
+  const editing = editor === "new" ? null : editor;
+  const show = !!editor;
+  const [confirm, setConfirm] = useState<{ user: User; remove: boolean } | null>(
       null,
     );
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
@@ -59,7 +62,7 @@ export function Accounts({ role }: { role: Role }) {
             await accountService.update(editing.id, d);
           } else {
             const result = await accountService.create({ ...d, role });
-            setShow(false);
+            setEditor(null);
             await list.reload();
             if (!result.delivered)
               throw Error("La cuenta fue creada. El envío falló. Usa Reenviar invitación para reintentar.");
@@ -82,7 +85,7 @@ export function Accounts({ role }: { role: Role }) {
             password: d.password,
             role,
           });
-          setShow(false);
+          setEditor(null);
           await list.reload();
           if (role === "admin" && !result.delivered)
             throw Error("La cuenta fue creada. El envío falló. Usa Reenviar activación para reintentar.");
@@ -91,8 +94,7 @@ export function Accounts({ role }: { role: Role }) {
         await list.reload();
       }, sendsActivation ? "Cuenta creada. El servidor de correo aceptó el mensaje de activación." : undefined)
     ) {
-      setShow(false);
-      setEditing(null);
+      if (editing) setEditor(null);
     }
   }
   const rows = list.data?.items ?? [];
@@ -150,8 +152,7 @@ export function Accounts({ role }: { role: Role }) {
         <button className="aluna-button-primary"
           onClick={() => {
             if (show) return cancel();
-            setEditing(null);
-            setShow(true);
+            setEditor("new");
           }}
           aria-expanded={show && !editing}
         >
@@ -187,6 +188,7 @@ export function Accounts({ role }: { role: Role }) {
       </div>
       {show && (
         <form ref={guard.ref} className="account-form scroll-mt-24" key={editing?.id || "new"} onSubmit={save}>
+          <Back label="Volver al listado" onClick={cancel} disabled={action.busy} />
           <div className="account-form-heading">
             <span aria-hidden="true">{editing ? <Pencil size={20} /> : <UserRoundPlus size={20} />}</span>
             <div>
@@ -298,7 +300,7 @@ export function Accounts({ role }: { role: Role }) {
                       className="account-button-edit"
                       onClick={() => {
                         if (show && editing?.id === u.id) return guard.focus();
-                        guard.leave(() => { setEditing(u); setShow(true); });
+                        guard.leave(() => { setEditor(u); });
                       }}
                     >
                       <Pencil size={17} aria-hidden="true" />

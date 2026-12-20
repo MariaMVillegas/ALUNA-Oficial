@@ -1,3 +1,4 @@
+import { useViewState } from "./navigation";
 import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, Video } from "lucide-react";
@@ -29,9 +30,9 @@ export function ProfessionalProfile({ person, slots, back, onSelect, photoSrc }:
   onSelect?: (slot?: Row) => void;
   photoSrc?: string;
 }) {
-  const [day, setDay] = useState("");
-  const [selected, setSelected] = useState("");
-  const [modality, setModality] = useState("");
+  const [day, setDay] = useViewState("ProfessionalDirectory.day", "");
+  const [selected, setSelected] = useViewState("ProfessionalDirectory.selected", "");
+  const [modality, setModality] = useViewState("profile.modality", "");
   const heading = useRef<HTMLHeadingElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const tabsControl = useRef<TabsRef>(null);
@@ -149,10 +150,10 @@ export function ProfessionalDirectory({ professionals, slots, onProfile }: {
   slots: LoadState<Row[]>;
   onProfile: (person: Professional) => void;
 }) {
-  const [search, setSearch] = useState("");
-  const [specialty, setSpecialty] = useState("");
-  const [modality, setModality] = useState("");
-  const [availableOnly, setAvailableOnly] = useState(false);
+  const [search, setSearch] = useViewState("ProfessionalDirectory.search", "");
+  const [specialty, setSpecialty] = useViewState("ProfessionalDirectory.specialty", "");
+  const [modality, setModality] = useViewState("ProfessionalDirectory.modality", "");
+  const [availableOnly, setAvailableOnly] = useViewState("ProfessionalDirectory.availableOnly", false);
   const people = professionals.data ?? [];
   const specialties = [...new Set(people.flatMap((person) => person.specialty ? [person.specialty] : []))];
   const schedules = new Map<string, Row[]>();

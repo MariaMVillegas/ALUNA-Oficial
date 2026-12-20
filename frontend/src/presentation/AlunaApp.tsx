@@ -20,6 +20,8 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useLayoutEffect,
+  useSyncExternalStore,
   useRef,
   useState,
   type MouseEvent,
@@ -72,7 +74,7 @@ import {
 type PublicView = "landing" | "login" | "register" | "recover";
 type Dialog = "privacy" | "terms" | null;
 
-import { QuestionnaireExitContext, type QuestionnaireExit } from "./ui";
+import { Navigation, Trail, Back, useExitGuard } from "./navigation";
 
 const LazyRolePage = lazy(loadWorkspace);
 const SearchResults = lazy(() => import("./SearchResults").then((module) => ({ default: module.SearchResults })));
@@ -728,6 +730,7 @@ function Auth({ view, go, enter }: {
   const [busy, setBusy] = useState(false);
   const register = view === "register";
   const login = view === "login";
+  useExitGuard(() => register && !challenge && (accepted || Object.values(fields).some(Boolean)));
   const normalizedName = (value: string) => value.trim().normalize("NFC").replace(/\s+/gu, " ");
   const normalizedPhone = fields.phone.replace(/[\s()-]/g, "");
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim()) && fields.email.trim().length <= 190;
@@ -988,7 +991,7 @@ function Workspace({
   profileVersion: number;
   logout: () => void;
   search: ReactNode;
-  onVisitLanding: () => void;
+  onVisitLanding: (open: boolean) => void;
   resourcesRequested: boolean;
   onResourcesOpened: () => void;
   initialQuestionnaireRequest: number;
@@ -996,28 +999,36 @@ function Workspace({
   // Keep a stable component identity while navigating. A ready module does
   // not need another Suspense pass between the two loading states.
   const [RolePage] = useState(() => preparedPage() ?? LazyRolePage);
-  const [page, setPage] = useState(() => role === "student" && initialQuestionnaireRequest ? "Cuestionario inicial" : restoredSection(role));
-  const [query, setQuery] = useState("");
+  const [trail] = useState(() => new Trail(role === "student" && initialQuestionnaireRequest ? "Cuestionario inicial" : restoredSection(role)));
+  const entry = useSyncExternalStore(trail.subscribe, trail.current, trail.current);
+  const { page, query } = entry;
+  useLayoutEffect(trail.attach, [trail]);
+  useLayoutEffect(() => {
+    setMobileNav(false);
+    setProfileMenu(false);
+    onVisitLanding(entry.detail === "landing");
+    const input = document.querySelector<HTMLInputElement>("#aluna-search-query");
+    if (input) input.value = query;
+  }, [entry.group, query]);
   const [mobileNav, setMobileNav] = useState(false);
   const [desktopNav, setDesktopNav] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   const [profileMenu, setProfileMenu] = useState(false);
   const main = useRef<HTMLElement>(null);
-  const questionnaireExit = useRef<QuestionnaireExit | null>(null);
-  function leavePage(next: () => void) {
-    if (questionnaireExit.current) questionnaireExit.current(next);
-    else next();
-  }
+  const leavePage = (next: () => void) => {
+    setMobileNav(false);
+    setProfileMenu(false);
+    trail.leave(next);
+  };
   useEffect(() => {
     if (!resourcesRequested) return;
-    setQuery("");
-    setPage("Recursos");
+    trail.go("Recursos");
     onResourcesOpened();
     main.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [resourcesRequested, onResourcesOpened]);
   useEffect(() => {
     if (role !== "student" || !initialQuestionnaireRequest) return;
-    setPage("Cuestionario inicial");
+    trail.go("Cuestionario inicial");
     requestAnimationFrame(() => {
       main.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -1076,8 +1087,7 @@ function Workspace({
       if (!request?.query?.trim()) return;
       if (request.section && !available.includes(request.section)) return;
       leavePage(() => {
-        setQuery(request.query);
-        setPage(request.section ?? "Búsqueda");
+        trail.go(request.section ?? "Búsqueda", request.query);
         setMobileNav(false);
         setProfileMenu(false);
         main.current?.focus({ preventScroll: true });
@@ -1097,7 +1107,7 @@ function Workspace({
     } catch { /* Optional. */ }
   }, [role, activePage]);
   const go = (target: string) => leavePage(() => {
-    setPage(target);
+    trail.go(target);
     setMobileNav(false);
     setProfileMenu(false);
     requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
@@ -1241,19 +1251,20 @@ function Workspace({
           </div>
         </header>
         <main className="workspace" aria-label={activePage} ref={main} tabIndex={-1}>
-          <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={() => leavePage(onVisitLanding)}>
+          <Button type="button" color="light" size="sm" className="btn-secondary mb-4 w-fit" onClick={() => leavePage(() => trail.field("landing", true, true))}>
             <Home size={17} className="mr-2" aria-hidden="true" /> Página principal
           </Button>
           {notifications.error && <Feedback state={notifications} context="Notificaciones" />}
+          <Navigation.Provider value={trail}>
+          {!entry.detail && ["Búsqueda", "Notificaciones", "Consultas y alertas", "Configuración", "Ayuda"].includes(page) && <Back />}
           {page === "Búsqueda" ? (
-            <Suspense fallback={<WorkspaceFallback page={page} role={role} />}><SearchResults query={query} /></Suspense>
+            <Suspense fallback={<WorkspaceFallback page={page} role={role} />}><SearchResults key={entry.group} query={query} /></Suspense>
           ) : (
             <Suspense fallback={<WorkspaceFallback page={page} role={role} />}>
-              <QuestionnaireExitContext.Provider value={questionnaireExit}>
-                <RolePage role={role} page={page} navigate={go} />
-              </QuestionnaireExitContext.Provider>
+              <RolePage key={entry.group} role={role} page={page} navigate={go} />
             </Suspense>
           )}
+          </Navigation.Provider>
         </main>
       </div>
     </div>
@@ -1306,6 +1317,7 @@ export default function App({ children }: { children?: ReactNode }) {
 
 function SessionApp({ children, switching }: { children?: ReactNode; switching: boolean }) {
   const [publicView, setPublicView] = useState<PublicView>("landing");
+  const [visitor] = useState(() => new Trail("landing"));
   // undefined = checking, null = anonymous, Role = verified by the API.
   const [role, setRole] = useState<Role | null | undefined>(undefined);
   const sessionResolved = useRef(false);
@@ -1313,7 +1325,6 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
   const [resourcesRequested, requestResources] = useState(false);
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
-  const returnPosition = useRef<{ scroll: number; source: HTMLElement | null }>({ scroll: 0, source: null });
   const [reset, setReset] = useState<string | null>(null);
   const [activation, setActivation] = useState<string | null>(null);
   const [profileVersion, refreshProfile] = useState(0);
@@ -1321,6 +1332,21 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
   const [startupError, setStartupError] = useState("");
   const [startupRetryable, setStartupRetryable] = useState(false);
   const [sessionAttempt, setSessionAttempt] = useState(0);
+  const publicNavigation = !role && !reset && !activation;
+  useLayoutEffect(() => {
+    if (!publicNavigation) return;
+    visitor.reset(publicView);
+    const detach = visitor.attach();
+    const unsubscribe = visitor.subscribe(() => {
+      const next = visitor.current().page as PublicView;
+      if (next === "landing") {
+        requestInitialQuestionnaire(0);
+        requestResources(false);
+      }
+      setPublicView(next);
+    });
+    return () => { unsubscribe(); detach(); };
+  }, [publicNavigation, visitor]);
   useEffect(() => {
     let active = true;
     const expected = document.documentElement.hasAttribute("data-aluna-restore");
@@ -1350,7 +1376,7 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
           sessionResolved.current = true;
           markWorkspace(false);
           setRole(null);
-          if (expected) setPublicView("login");
+          if (expected) visitor.go("login");
           return;
         }
         setStartupError((error as Error).message);
@@ -1401,11 +1427,7 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
           initialQuestionnaireRequest={initialQuestionnaireRequest}
           resourcesRequested={resourcesRequested}
           onResourcesOpened={() => requestResources(false)}
-          onVisitLanding={() => {
-            returnPosition.current = { scroll: window.scrollY, source: document.activeElement instanceof HTMLElement ? document.activeElement : null };
-            setVisitingLanding(true);
-            requestAnimationFrame(() => window.scrollTo(0, 0));
-          }}
+          onVisitLanding={setVisitingLanding}
           logout={() => {
             void authService
               .logout()
@@ -1423,11 +1445,11 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
         </div>
       );
     if (publicView === "landing") return <Landing
-      go={setPublicView}
+      go={visitor.go}
       onResources={() => {
         requestInitialQuestionnaire(0);
         requestResources(true);
-        setPublicView("login");
+        visitor.go("login");
         window.scrollTo(0, 0);
       }}
       startupNotice={startupError
@@ -1435,23 +1457,17 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
         : undefined}
       onSpecialistTest={() => {
         requestInitialQuestionnaire((request) => request + 1);
-        setPublicView("login");
+        visitor.go("login");
         window.scrollTo(0, 0);
       }}
     />;
-    return <Auth key={publicView} view={publicView} go={(view) => {
-      if (view === "landing") {
-        requestInitialQuestionnaire(0);
-        requestResources(false);
-      }
-      setPublicView(view);
-    }} enter={(authenticatedRole) => {
+    return <Navigation.Provider value={visitor}><Auth key={publicView} view={publicView} go={(view) => visitor.leave(() => visitor.go(view))} enter={(authenticatedRole) => {
       sessionResolved.current = true;
       markWorkspace(true);
       setStartupError("");
       setRole(authenticatedRole);
       notifySessionChange();
-    }} />;
+    }} /></Navigation.Provider>;
   }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, resourcesRequested, startupError, startupRetryable, retrySession]);
 
   if (reset)
@@ -1493,13 +1509,7 @@ function SessionApp({ children, switching }: { children?: ReactNode; switching: 
         }} onSpecialistTest={role === "student" ? () => {
           requestInitialQuestionnaire((request) => request + 1);
           setVisitingLanding(false);
-        } : undefined} onReturn={() => {
-          setVisitingLanding(false);
-          requestAnimationFrame(() => {
-            window.scrollTo(0, returnPosition.current.scroll);
-            returnPosition.current.source?.focus({ preventScroll: true });
-          });
-        }} />}
+        } : undefined} onReturn={() => history.back()} />}
       </InteractionShell>
     );
 

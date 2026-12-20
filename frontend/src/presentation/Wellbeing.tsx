@@ -1,3 +1,4 @@
+import { useViewState, useFormChanges } from "./navigation";
 import { useEffect, useState } from "react";
 import { Activity, Check, ClipboardList, Coffee, Droplets, Frown, Heart, Meh, Smile, SmilePlus, Wind } from "lucide-react";
 import { dataService } from "../application/services";
@@ -13,7 +14,8 @@ const activityIcons = [Wind, Activity, Droplets, Coffee];
 const tabs = [["Ánimo", Heart], ["Actividades", Activity], ["Cuestionario", ClipboardList]] as const;
 
 export function Wellbeing({ initialTab = "Ánimo", navigate }: { initialTab?: (typeof tabs)[number][0]; navigate: (page: string) => void }) {
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useViewState("Wellbeing.tab", initialTab);
+  const changes = useFormChanges();
   const moods = useLoad(() => dataService.list("moods"));
   const completed = useLoad(() => dataService.list("activities"));
   const action = useAction();
@@ -33,7 +35,7 @@ export function Wellbeing({ initialTab = "Ánimo", navigate }: { initialTab?: (t
         <p>Registra tu ánimo, explora actividades y revisa tu evolución.</p>
       </header>
       <div className="aluna-tabs" role="group" aria-label="Mi bienestar">
-        {tabs.map(([label, Icon]) => <button key={label} type="button" aria-pressed={tab === label} onClick={() => setTab(label)}><Icon size={18} aria-hidden="true" /> {label}</button>)}
+        {tabs.map(([label, Icon]) => <button key={label} type="button" aria-pressed={tab === label} onClick={() => { if (tab !== label) changes.leave(() => setTab(label)); }}><Icon size={18} aria-hidden="true" /> {label}</button>)}
       </div>
       <Feedback state={action} />
       {tab === "Ánimo" && (
@@ -42,13 +44,14 @@ export function Wellbeing({ initialTab = "Ánimo", navigate }: { initialTab?: (t
             {moodToday ? <div className="aluna-empty">
               <p>Ya registraste tu estado de ánimo hoy. Puedes volver a registrarlo mañana.</p>
               <strong>{moodLabels[Number(moodToday.mood) - 1]}</strong>
-            </div> : <form onSubmit={async (e) => {
+            </div> : <form onChange={changes.onChange} onSubmit={async (e) => {
               e.preventDefault();
               const form = e.currentTarget;
               const data = new FormData(form);
               const source = (e.nativeEvent as SubmitEvent).submitter;
               const saved = await action.run(async () => {
                 await dataService.add("moods", { mood: Number(data.get("mood")), note: data.get("note") });
+                changes.saved();
                 form.reset();
                 await moods.reload();
               }, "Estado de ánimo registrado.", "success", source ?? undefined);

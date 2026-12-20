@@ -2,6 +2,41 @@ export {};
 
 const status = document.querySelector<HTMLElement>("#pwa-status");
 const message = status?.querySelector<HTMLElement>("[data-pwa-message]");
+const closeStatus = status?.querySelector<HTMLButtonElement>("button");
+const indicator = document.querySelector<HTMLButtonElement>("#offline-indicator");
+const dismissKey = "aluna:offline-notice-dismissed";
+let offline = false;
+let recoveryTimer = 0;
+let dismissed = false;
+try { dismissed = sessionStorage.getItem(dismissKey) === "1"; } catch { /* Memory only. */ }
+
+function rememberDismissal(value: boolean) {
+  dismissed = value;
+  try {
+    if (value) sessionStorage.setItem(dismissKey, "1");
+    else sessionStorage.removeItem(dismissKey);
+  } catch { /* Storage may be unavailable in private browsing. */ }
+}
+
+function showOffline() {
+  window.clearTimeout(recoveryTimer);
+  offline = true;
+  if (indicator) indicator.hidden = !dismissed;
+  showStatus(dismissed ? "" : "Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
+}
+
+closeStatus?.addEventListener("click", () => {
+  if (offline && indicator) {
+    rememberDismissal(true);
+    showOffline();
+    indicator.focus({ preventScroll: true });
+  } else showStatus("");
+});
+indicator?.addEventListener("click", () => {
+  rememberDismissal(false);
+  showOffline();
+  closeStatus?.focus({ preventScroll: true });
+});
 const installButton = document.querySelector<HTMLButtonElement>("#pwa-install");
 const installNotice = document.querySelector<HTMLElement>("#pwa-install-notice");
 const installNoticeMessage = installNotice?.querySelector<HTMLElement>("[data-pwa-install-notice]");
@@ -35,10 +70,6 @@ function showInstallNotice(text: string) {
   window.clearTimeout(installNoticeTimer);
   installNoticeMessage.textContent = text;
   installNotice.hidden = false;
-  const statusBounds = status && !status.hidden ? status.getBoundingClientRect() : null;
-  installNotice.style.bottom = statusBounds && statusBounds.top < window.innerHeight - 68
-    ? `${window.innerHeight - statusBounds.top + 8}px`
-    : "";
   installNoticeTimer = window.setTimeout(() => {
     installNotice.hidden = true;
   }, 5000);
@@ -98,11 +129,13 @@ standaloneMode.addEventListener("change", () => {
   if (installButton.hidden) hideInstallNotice();
 });
 
-window.addEventListener("offline", () => {
-  showStatus("Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
-});
+window.addEventListener("offline", showOffline);
 
 window.addEventListener("online", () => {
+  offline = false;
+  rememberDismissal(false);
+  if (indicator) indicator.hidden = true;
+  window.clearTimeout(recoveryTimer);
   showStatus("Conexión recuperada. Actualizando recursos públicos guardados.");
   void (async () => {
     try {
@@ -120,14 +153,13 @@ window.addEventListener("online", () => {
       refreshPublicCache();
     }
   })();
-  window.setTimeout(() => {
+  recoveryTimer = window.setTimeout(() => {
     if (navigator.onLine) showStatus("");
   }, 5000);
 });
 
-if (navigator.onLine === false) {
-  showStatus("Sin conexión. Las acciones de tu cuenta no se guardan para sincronizarlas después.");
-}
+if (navigator.onLine === false) showOffline();
+else rememberDismissal(false);
 
 function watchUpdates(registration: ServiceWorkerRegistration) {
   const notice = document.querySelector<HTMLElement>("#pwa-update");
@@ -187,7 +219,7 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
     })
     .catch((error: unknown) => {
       console.error("No se pudo registrar el modo sin conexión de ALUNA.", error);
-      showStatus("No se pudo preparar el acceso sin conexión en este navegador.");
+      if (!offline) showStatus("No se pudo preparar el acceso sin conexión en este navegador.");
     });
 
 } else if (!window.isSecureContext || !("serviceWorker" in navigator)) {

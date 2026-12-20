@@ -1,5 +1,10 @@
 {
   "messages": {
+    "Sin conexión": "Mana t'inkisqa",
+    "Volver a cuestionarios": "Tapuna raphikunaman kutiy",
+    "Volver al listado": "Sinriman kutiy",
+    "Volver a resultados": "Tarisqakunaman kutiy",
+    "Volver a citas": "Tupaykunaman kutiy",
     "Agenda semanal": "Sapa simanapa agenda",
     "Hora de Perú. Se publican los próximos 30 días. Las citas reservadas se conservan.": "Perú suyupa pachan. Hamuchkan 30 p'unchawkunapa pachankuna rikuchikun. Ña akllasqa tupaykuna waqaychasqa kachkan.",
     "Agenda semanal actualizada.": "Simanapa agendan musuqchasqaña.",

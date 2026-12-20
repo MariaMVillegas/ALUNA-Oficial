@@ -1,3 +1,4 @@
+import { useViewState, useExitGuard, useFormChanges } from "./navigation";
 import { useState, type ReactNode } from "react";
 import { BriefcaseBusiness, Camera, Eye, LockKeyhole, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { authService, dataService } from "../application/services";
@@ -29,6 +30,7 @@ async function preparePhoto(file: File) {
 }
 
 function Security({ profile, update }: { profile: MyAccount; update: (value: MyAccount) => void }) {
+  const securityChanges = useFormChanges();
   const passwordAction = useAction();
   const emailAction = useAction();
   const [challenge, setChallenge] = useState<{ email: string; token: string } | null>(null);
@@ -36,7 +38,7 @@ function Security({ profile, update }: { profile: MyAccount; update: (value: MyA
     <Panel title="Contraseña">
       <p className="text-muted">Al cambiarla, volverás a iniciar sesión.</p>
       <Feedback state={passwordAction} />
-      <form onSubmit={(event) => {
+      <form onChange={securityChanges.onChange} onSubmit={(event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
         void passwordAction.run(async () => {
@@ -56,11 +58,12 @@ function Security({ profile, update }: { profile: MyAccount; update: (value: MyA
     <Panel title="Correo de acceso">
       <p className="text-muted">Tu correo actual es <strong translate="no">{profile.email}</strong>. El cambio se aplica al confirmar el código enviado al nuevo correo.</p>
       <Feedback state={emailAction} />
-      {challenge ? <form key="confirm-email" onSubmit={(event) => {
+      {challenge ? <form key="confirm-email" onChange={securityChanges.onChange} onSubmit={(event) => {
         event.preventDefault();
         const code = new FormData(event.currentTarget).get("code");
         void emailAction.run(async () => {
           update(await authService.confirmAccountEmail({ token: challenge.token, code }));
+          securityChanges.saved();
           setChallenge(null);
         }, "Correo de acceso actualizado.");
       }}>
@@ -70,11 +73,12 @@ function Security({ profile, update }: { profile: MyAccount; update: (value: MyA
           <button className="aluna-button-primary" disabled={emailAction.busy}>Confirmar correo</button>
           <button type="button" disabled={emailAction.busy} onClick={() => setChallenge(null)}>Solicitar otro código</button>
         </div>
-      </form> : <form key="request-email" onSubmit={(event) => {
+      </form> : <form key="request-email" onChange={securityChanges.onChange} onSubmit={(event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
         void emailAction.run(async () => {
           setChallenge(await authService.requestAccountEmail(data));
+          securityChanges.saved();
         }, "Código de confirmación enviado.");
       }}>
         <div className="account-fields">
@@ -112,22 +116,24 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
   const data = useLoad(authService.account);
   const action = useAction();
   const [saved, setSaved] = useState<MyAccount | null>(null);
-  const [tab, setTab] = useState<AccountTab>("data");
+  const [tab, setTab] = useViewState<AccountTab>("MyAccount.tab", "data");
   const [draft, setDraft] = useState<ProfileDraft>({});
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useViewState("MyAccount.preview", false, true);
   const [photo, setPhoto] = useState<string | null>();
   const [photoError, setPhotoError] = useState("");
   const [readingPhoto, setReadingPhoto] = useState(false);
   const profile = saved ?? data.data;
+  const changes = useFormChanges();
+  useExitGuard((target) => !(preview && target?.page === "Configuración") && (photo !== undefined || Object.keys(draft).some(k =>
+    draft[k as keyof ProfileDraft] !== (profile?.[k as keyof ProfileDraft] ?? ""))));
   const visiblePhoto = photo === undefined ? profile?.photo : photo;
   const professional = profile?.role === "professional";
   const initials = profile?.name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join("");
   const accountTabs = professional ? [...tabs, ["professional", "Perfil profesional", BriefcaseBusiness] as const] : tabs;
 
-  if (preview && profile && professional)
-    return <ProfilePreview profile={{ ...profile, ...draft }} photo={visiblePhoto} back={() => setPreview(false)} />;
-
-  return <div className="my-account">
+  return <>
+    {preview && profile && professional && <ProfilePreview profile={{ ...profile, ...draft }} photo={visiblePhoto} back={() => setPreview(false)} />}
+    <div hidden={preview && !!profile && professional}><div className="my-account">
     <header className="aluna-page-intro">
       <h1>Mi cuenta</h1>
       <p>Administra tus datos personales, tu acceso y tus preferencias.</p>
@@ -166,12 +172,13 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
           <Panel title="Mis datos" className="account-data">
             {profile.emailVerified && <span className="account-verified"><ShieldCheck size={17} aria-hidden="true" /> Correo verificado</span>}
             <Feedback state={action} />
-            <form onSubmit={(event) => {
+            <form onChange={changes.onChange} onSubmit={(event) => {
               event.preventDefault();
               if (readingPhoto) return;
               const fields = Object.fromEntries(new FormData(event.currentTarget));
               void action.run(async () => {
                 setSaved(await authService.saveAccount({ ...fields, ...(photo === undefined ? {} : { photo }) }));
+                changes.saved();
                 setPhoto(undefined);
                 setPhotoError("");
               }, "Guardamos tus cambios.");
@@ -226,5 +233,5 @@ export function MyAccountPage({ preferences }: { preferences: ReactNode }) {
         </div>}
       </div>
     </div>}
-  </div>;
+  </div></div></>;
 }

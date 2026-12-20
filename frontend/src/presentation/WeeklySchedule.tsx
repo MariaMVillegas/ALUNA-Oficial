@@ -1,3 +1,4 @@
+import { useExitGuard } from "./navigation";
 import { useState } from "react";
 import { dataService, type ScheduleSettings } from "../application/services";
 import { useLoad, useAction } from "../application/hooks";
@@ -21,6 +22,8 @@ function Editor({ initial, revision, refresh }: { initial: ScheduleSettings; rev
   const [rule, set] = useState(initial);
   const [version, setVersion] = useState(revision);
   const action = useAction();
+  const [baseline, setBaseline] = useState(initial);
+  useExitGuard(() => JSON.stringify(rule) !== JSON.stringify(baseline));
   function change(day: number, value?: Shift) {
     const days = rule.days.filter(d => d.day !== day);
     if (value) days.push(value);
@@ -33,6 +36,7 @@ function Editor({ initial, revision, refresh }: { initial: ScheduleSettings; rev
       void action.run(async () => {
         const result = await dataService.saveSchedule(rule, version);
         setVersion(result.revision);
+        setBaseline(rule);
         await refresh();
       }, "Agenda semanal actualizada.");
     }}>

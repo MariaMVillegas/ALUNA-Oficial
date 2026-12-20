@@ -1,3 +1,4 @@
+import { useViewState } from "./navigation";
 import { SkeletonRows } from "./Skeletons";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
@@ -27,10 +28,10 @@ export function Profile() {
   return <MyAccountPage preferences={<FeedbackSettings />} />;
 }
 export function Notifications() {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [page, setPage] = useViewState("Profile.page", 1);
+  const [query, setQuery] = useViewState("Profile.query", "");
+  const [search, setSearch] = useViewState("Profile.search", "");
+  const [status, setStatus] = useViewState("Profile.status", "");
   const data = useLoad(
     () => dataService.notificationPage({ page, pageSize: 25, q: search, status }),
     [page, search, status],
@@ -38,6 +39,7 @@ export function Notifications() {
   const action = useAction();
   const rows = data.data?.items ?? [];
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);

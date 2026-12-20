@@ -3,6 +3,9 @@ import { translate } from "../i18n";
 
 const buttonSelector = "button, [role='button']";
 const status = document.querySelector<HTMLElement>("#aluna-feedback-status");
+const feedbackText = status?.querySelector("span");
+const connectionError = "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.";
+let connectionDismissed = false;
 
 let audio: AudioContext | undefined;
 let preferences = feedbackPreferences();
@@ -125,9 +128,34 @@ function playVibration(kind: FeedbackKind) {
 }
 
 
+function hideFeedback() {
+  window.clearTimeout(hideTimer);
+  if (status) status.hidden = true;
+  if (lastSignal?.source) delete lastSignal.source.dataset.feedback;
+}
+
+window.addEventListener("online", () => {
+  connectionDismissed = false;
+  if (lastSignal?.message === connectionError) hideFeedback();
+});
+document.querySelector("#pwa-status button")?.addEventListener("click", () => {
+  if (!navigator.onLine && lastSignal?.message === connectionError) hideFeedback();
+});
+
+status?.querySelector("button")?.addEventListener("click", () => {
+  if (!navigator.onLine && lastSignal?.message === connectionError) connectionDismissed = true;
+  hideFeedback();
+  if (lastSignal?.source?.isConnected) lastSignal.source.focus({ preventScroll: true });
+});
+
 function emit(detail: FeedbackDetail) {
-  if (!status) return;
+  if (!status || !feedbackText) return;
   const { kind, message, source } = detail;
+  if (!navigator.onLine && message === connectionError &&
+      (connectionDismissed || document.querySelector("#offline-indicator:not([hidden])"))) {
+    if (lastSignal?.kind === "progress") hideFeedback();
+    return;
+  }
   const now = performance.now();
   if (lastSignal && now - lastSignal.time < 220 && lastSignal.kind === kind
     && lastSignal.message === message && lastSignal.source === source) return;
@@ -142,15 +170,10 @@ function emit(detail: FeedbackDetail) {
   };
   status.hidden = false;
   status.dataset.kind = kind;
-  status.textContent = `${labels[kind]}: ${message}`;
-  if (typeof status.showPopover === "function" && !status.matches(":popover-open")) status.showPopover();
+  feedbackText.textContent = `${labels[kind]}: ${message}`;
   if (source?.isConnected && kind !== "info") source.dataset.feedback = kind;
   window.clearTimeout(hideTimer);
-  if (kind !== "progress") hideTimer = window.setTimeout(() => {
-    if (typeof status.hidePopover === "function" && status.matches(":popover-open")) status.hidePopover();
-    status.hidden = true;
-    if (source) delete source.dataset.feedback;
-  }, kind === "error" ? 8000 : 4200);
+  if (kind !== "progress") hideTimer = window.setTimeout(hideFeedback, kind === "error" ? 8000 : 4200);
   void playSound(kind);
   playVibration(kind);
 }
@@ -177,7 +200,7 @@ document.addEventListener(
     if (!(target instanceof Element)) return;
     const button = target.closest<HTMLElement>(buttonSelector);
     if (
-      !button ||
+      !button || button.closest("#aluna-notices") ||
       button.getAttribute("aria-disabled") === "true" ||
       (button instanceof HTMLButtonElement && button.disabled)
     ) {

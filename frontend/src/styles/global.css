@@ -199,20 +199,15 @@
 }
 
 .multimodal-status {
-  position: fixed;
-  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
-  z-index: 120;
-  max-width: min(360px, calc(100vw - 24px));
+  max-width: 36rem;
   margin: 0;
   border: 2px solid var(--color-primary-deep);
   border-radius: 12px;
   background: var(--color-surface);
   color: var(--color-ink);
-  padding: 10px 14px;
   box-shadow: 0 12px 32px rgb(23 37 84 / 18%);
   font-size: 14px;
   font-weight: 800;
-  pointer-events: none;
 }
 
 .multimodal-status[data-kind="success"] {

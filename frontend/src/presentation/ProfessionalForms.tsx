@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useViewState, Back, Navigation } from "./navigation";
+import { useContext, useEffect, useState } from "react";
 import { evaluationService as service, type Answer, type FormInput, type ProfessionalForm, type Question, type QuestionType } from "../application/evaluations";
 import { useAction, useLoad } from "../application/hooks";
 import { dateLabel } from "../domain/models";
@@ -53,6 +54,7 @@ function Builder({ draft, save, busy, editorRef, cancel }: { draft?: Professiona
       audience, studentId: audience === "individual" ? student : undefined,
       deadline: deadline ? new Date(deadline + "-05:00").toISOString() : null, publish: button?.value === "publish" });
   }}>
+    <Back label="Volver" onClick={cancel} disabled={busy} />
     <Field label="Título"><input name="title" required maxLength={180} defaultValue={draft?.title} /></Field>
     <Field label="Descripción"><textarea name="description" required maxLength={500} defaultValue={draft?.description} /></Field>
     <Field label="Fecha límite opcional (hora de Lima)"><input type="datetime-local" name="deadline" defaultValue={date ? dayInLima(date) + "T" + formatTime(date) : ""} /></Field>
@@ -102,21 +104,22 @@ function Builder({ draft, save, busy, editorRef, cancel }: { draft?: Professiona
 }
 
 export function ProfessionalForms() {
-  const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0]);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("");
-  const [formId, setFormId] = useState("");
-  const [reviewId, setReviewId] = useState("");
-  const [editing, setEditing] = useState<ProfessionalForm>();
+  const [tab, setTab] = useViewState<(typeof tabs)[number]>("forms.tab", tabs[0], "tab");
+  const [query, setQuery] = useViewState("ProfessionalForms.query", "");
+  const [filter, setFilter] = useViewState("ProfessionalForms.filter", "");
+  const [formId, setFormId] = useViewState("ProfessionalForms.formId", "");
+  const [reviewId, setReviewId] = useViewState("ProfessionalForms.reviewId", "", true);
+  const [editing, setEditing] = useViewState<ProfessionalForm | undefined>("forms.editing", undefined);
   const guard = useEditorGuard();
-  const [viewing, setViewing] = useState<ProfessionalForm>();
+  const nav = useContext(Navigation);
+  const [viewing, setViewing] = useViewState<ProfessionalForm | undefined>("ProfessionalForms.viewing", undefined, true);
   const [archive, setArchive] = useState<ProfessionalForm>();
-  const [generalPage, setGeneralPage] = useState(1);
-  const [generalSearch, setGeneralSearch] = useState("");
-  const [rosterPage, setRosterPage] = useState(1);
-  const [rosterQuery, setRosterQuery] = useState("");
-  const [rosterSearch, setRosterSearch] = useState("");
-  const [rosterStatus, setRosterStatus] = useState("");
+  const [generalPage, setGeneralPage] = useViewState("ProfessionalForms.generalPage", 1);
+  const [generalSearch, setGeneralSearch] = useViewState("ProfessionalForms.generalSearch", "");
+  const [rosterPage, setRosterPage] = useViewState("ProfessionalForms.rosterPage", 1);
+  const [rosterQuery, setRosterQuery] = useViewState("ProfessionalForms.rosterQuery", "");
+  const [rosterSearch, setRosterSearch] = useViewState("ProfessionalForms.rosterSearch", "");
+  const [rosterStatus, setRosterStatus] = useViewState("ProfessionalForms.rosterStatus", "");
   const general = useLoad(
     () => service.general({ page: generalPage, pageSize: 25, q: generalSearch, status: filter }),
     [generalPage, generalSearch, filter],
@@ -132,6 +135,7 @@ export function ProfessionalForms() {
   const rows = general.data?.items ?? [];
   const recipientRows = roster.data?.items ?? [];
   useEffect(() => {
+    if (query === generalSearch) return;
     const timeout = window.setTimeout(() => {
       setGeneralPage(1);
       setGeneralSearch(query);
@@ -139,6 +143,7 @@ export function ProfessionalForms() {
     return () => window.clearTimeout(timeout);
   }, [query]);
   useEffect(() => {
+    if (rosterQuery === rosterSearch) return;
     const timeout = window.setTimeout(() => {
       setRosterPage(1);
       setRosterSearch(rosterQuery);
@@ -152,16 +157,18 @@ export function ProfessionalForms() {
     if (roster.data && rosterPage > roster.data.pages) setRosterPage(roster.data.page);
   }, [roster.data, rosterPage]);
   const current = myForms.data?.find((item) => item.id === formId);
-  const viewResponses = (id: string) => { setFormId(id); setRosterPage(1); setTab("Respuestas recibidas"); };
+  const viewResponses = (id: string) => { setTab("Respuestas recibidas"); setFormId(id); setRosterPage(1); };
   if (reviewId) return <ReviewForm key={reviewId} id={reviewId} back={() => { setReviewId(""); void general.reload(); void roster.reload(); }} />;
   if (viewing) return <Panel title={viewing.title}><p>{viewing.description}</p>
-    <FormPreview questions={fromJSON(viewing.questions)} /><button onClick={() => setViewing(undefined)}>Volver a mis formularios</button></Panel>;
+    <Back label="Volver a mis formularios" onClick={() => setViewing(undefined)} /><FormPreview questions={fromJSON(viewing.questions)} /></Panel>;
   return <Panel title="Cuestionarios">
     {guard.dialog}
     <div className="aluna-tabs" role="group" aria-label="Cuestionarios">
       {tabs.map((label) => <button key={label} aria-pressed={tab === label} onClick={() => {
-        if (label === "Crear formulario" && tab !== label) setEditing(undefined);
-        if (tab !== label) guard.leave(() => setTab(label));
+        if (tab !== label) guard.leave(() => {
+          setTab(label);
+          if (label === "Crear formulario") setEditing(undefined);
+        });
       }}>{label}</button>)}
     </div>
     <Feedback state={action} />
@@ -186,13 +193,13 @@ export function ProfessionalForms() {
         <StatusBadge status={item.state} label={item.state === "published" ? "Publicado" : item.state === "draft" ? "Borrador" : "Archivado"} />
         <div className="live-actions"><button onClick={() => setViewing(item)}>Ver formulario</button>
           <button onClick={() => viewResponses(item.id)}>Ver respuestas y destinatarios</button>
-          {item.state === "draft" && <button onClick={() => { setEditing(item); setTab("Crear formulario"); }}>Editar</button>}
-          {item.state !== "draft" && <button onClick={() => { setEditing(item); setTab("Crear formulario"); }}>Crear nueva versión</button>}
+          {item.state === "draft" && <button onClick={() => { setTab("Crear formulario"); setEditing(item); }}>Editar</button>}
+          {item.state !== "draft" && <button onClick={() => { setTab("Crear formulario"); setEditing(item); }}>Crear nueva versión</button>}
           {item.state !== "inactive" && <button onClick={() => setArchive(item)}>Archivar</button>}
         </div>
       </article>)}
     </>}
-    {tab === "Crear formulario" && <Builder editorRef={guard.ref} cancel={() => guard.leave(() => setTab("Mis formularios"))}
+    {tab === "Crear formulario" && <Builder editorRef={guard.ref} cancel={() => nav?.canBack ? nav.back() : guard.leave(() => setTab("Mis formularios"))}
       key={editing?.id ?? "new"} draft={editing} busy={action.busy} save={async (input) => {
       if (await action.run(async () => {
         await service.saveForm(editing?.state === "draft" ? editing.id : undefined,
@@ -202,6 +209,7 @@ export function ProfessionalForms() {
         input.publish ? "Formulario publicado y asignado." : "Borrador guardado.")) { setEditing(undefined); setTab("Mis formularios"); }
     }} />}
     {tab === "Respuestas recibidas" && <>
+      <Back />
       <Feedback state={myForms} context="Mis formularios" />
       <Field label="Formulario"><select value={formId} onChange={(e) => { setFormId(e.target.value); setRosterPage(1); }}><option value="">Elige un formulario</option>
         {myForms.data?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>

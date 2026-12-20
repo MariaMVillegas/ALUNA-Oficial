@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useViewState, Back } from "./navigation";
 import { useLoad, useOfflineFavorites } from "../application/hooks";
 import { currentUser, dataService } from "../application/services";
 import { StoryPlayer, storyAudioUrl } from "./StoryPlayer";
 import { Feedback, Pagination, Panel } from "./ui";
 
 export function SearchResults({ query }: { query: string }) {
-  const [page, setPage] = useState(1);
+  const [resource, openResource] = useViewState("search.resource", "", "inline");
+  const [page, setPage] = useViewState("SearchResults.page", 1);
   const data = useLoad(
     () => dataService.contentPage({ page, pageSize: 24, q: query }),
     [page, query],
   );
   const favoriteSync = useOfflineFavorites(currentUser?.id, dataService.favorite, data.reload);
-  const [opened, setOpened] = useState<{ id: string; query: string } | null>(null);
+  const [opened, setOpened] = useViewState<{ id: string; query: string } | null>("SearchResults.opened", null, true);
   const matches = (data.data?.items ?? []).map((item) => ({
     ...item,
     favorite: favoriteSync.favorites[item.id] ?? item.favorite,
@@ -19,10 +20,7 @@ export function SearchResults({ query }: { query: string }) {
   const story = opened?.query === query
     ? matches.find((item) => item.id === opened.id && item.kind === "story")
     : undefined;
-  useEffect(() => {
-    setPage(1);
-    setOpened(null);
-  }, [query]);
+
 
   if (story) {
     return (
@@ -60,8 +58,9 @@ export function SearchResults({ query }: { query: string }) {
                   {storyAudioUrl(item.url) ? "Escuchar cuento" : "Leer cuento"}
                 </button>
               ) : (
-                <details>
-                  <summary>Leer recurso</summary>
+                <details open={resource === item.id}>
+                  <summary onClick={e => { e.preventDefault(); openResource(resource === item.id ? "" : item.id); }}>Leer recurso</summary>
+                  <Back label="Volver a resultados" onClick={() => openResource("")} />
                   <p className="live-content" translate="no">{item.body}</p>
                   {item.url && /^https?:\/\//i.test(item.url) && (
                     <a href={item.url} target="_blank" rel="noopener noreferrer">Abrir recurso</a>

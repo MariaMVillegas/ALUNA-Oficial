@@ -1,3 +1,4 @@
+import { useViewState, Back, useFormChanges } from "./navigation";
 import { useEffect, useState } from "react";
 import { evaluationService as service, type Definition, type QueueItem, type Version } from "../application/evaluations";
 import { useLoad, useAction } from "../application/hooks";
@@ -12,10 +13,11 @@ export function ReviewForm({ id, back }: { id: string; back: () => void }) {
   const data = useLoad(() => service.detail(id), [id]);
   const action = useAction();
   const item = data.data;
+  const changes = useFormChanges();
   return <Panel title={item ? evaluationTitle(item) : "Evaluación"}>
-    <button onClick={back}>Volver a evaluaciones</button><Feedback state={data} skeleton="form" /><Feedback state={action} />
+    <Back label="Volver a evaluaciones" onClick={() => changes.leave(back)} /><Feedback state={data} skeleton="form" /><Feedback state={action} />
     {item && <><p>{when(item)}</p><AnswerList item={item} />
-      {item.can_review && <form onSubmit={(e) => {
+      {item.can_review && <form onChange={changes.onChange} onSubmit={(e) => {
         e.preventDefault();
         const form = e.currentTarget;
         const d = new FormData(form);
@@ -24,6 +26,7 @@ export function ReviewForm({ id, back }: { id: string; back: () => void }) {
             observation: d.get("observation"), recommendation: d.get("recommendation"), activity: d.get("activity"),
             suggestAppointment: d.has("suggest"), reviewed: d.has("reviewed"), share: d.has("share"),
           });
+          changes.saved();
         }, "Revisión guardada.");
       }}>
         <Field label="Observación privada del profesional"><textarea name="observation" maxLength={8000} defaultValue={item.observation ?? ""} /></Field>
@@ -41,19 +44,20 @@ export function ReviewForm({ id, back }: { id: string; back: () => void }) {
 }
 
 export function ProfessionalEvaluations() {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
+  const [page, setPage] = useViewState("EvaluationManagement.page", 1);
+  const [query, setQuery] = useViewState("EvaluationManagement.query", "");
+  const [search, setSearch] = useViewState("EvaluationManagement.search", "");
+  const [filter, setFilter] = useViewState("EvaluationManagement.filter", "");
   const queue = useLoad(
     () => service.queue({ page, pageSize: 25, q: search, status: filter }),
     [page, search, filter],
   );
   const catalog = useLoad(service.catalog);
   const action = useAction();
-  const [id, setId] = useState("");
+  const [id, setId] = useViewState("EvaluationManagement.id", "", true);
   const rows = queue.data?.items ?? [];
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
@@ -101,6 +105,7 @@ function VersionEditor({ base, save, busy, cancel, editorRef }: { base?: Version
       previousId: base?.id, questions: items.map((q) => ({ text: q.text, options: q.options.split(/\r?\n/).map((v) => v.trim()).filter(Boolean) })),
     });
   }}>
+    <Back label="Volver al listado" onClick={cancel} disabled={busy} />
     <Field label="Título"><input name="title" required maxLength={180} defaultValue={base?.title} /></Field>
     <Field label="Categoría"><input name="category" required maxLength={80} defaultValue={base?.category} /></Field>
     <Field label="Descripción"><textarea name="description" required maxLength={500} defaultValue={base?.description} /></Field>
@@ -117,15 +122,16 @@ function VersionEditor({ base, save, busy, cancel, editorRef }: { base?: Version
 export function AdminEvaluations() {
   const data = useLoad(service.admin);
   const action = useAction();
-  const [editor, edit] = useState<Version | "new">();
+  const [editor, edit] = useViewState<Version | "new" | undefined>("EvaluationManagement.editor", undefined, "inline");
   const guard = useEditorGuard();
   function open(next: Version | "new") {
     if (next === editor || (next !== "new" && editor !== "new" && next.id === editor?.id)) return guard.focus();
     guard.leave(() => edit(next));
   }
-  const [student, setStudent] = useState("");
-  const [studentQuery, setStudentQuery] = useState("");
-  const [studentSearch, setStudentSearch] = useState("");
+  const assignmentChanges = useFormChanges();
+  const [student, setStudent] = useViewState("EvaluationManagement.student", "");
+  const [studentQuery, setStudentQuery] = useViewState("EvaluationManagement.studentQuery", "");
+  const [studentSearch, setStudentSearch] = useViewState("EvaluationManagement.studentSearch", "");
   const result = data.data;
   const students = useLoad(() => service.assignmentStudents(studentSearch, student), [studentSearch, student]);
   const assignment = useLoad(
@@ -161,14 +167,14 @@ export function AdminEvaluations() {
       <form key={student + current} onSubmit={(e) => {
         e.preventDefault();
         const professional = String(new FormData(e.currentTarget).get("professional"));
-        void action.run(async () => { await service.assign(student, professional || null); await assignment.reload(); }, "Asignación guardada.");
+        void action.run(async () => { await service.assign(student, professional || null); assignmentChanges.saved(); await assignment.reload(); }, "Asignación guardada.");
       }}>
         <Field label="Buscar usuario"><input type="search" value={studentQuery} onChange={(e) => setStudentQuery(e.target.value)} /></Field>
-        <Field label="Usuario"><select required value={student} onChange={(e) => setStudent(e.target.value)}><option value="">Selecciona un usuario</option>
+        <Field label="Usuario"><select required value={student} onChange={(e) => assignmentChanges.leave(() => setStudent(e.target.value))}><option value="">Selecciona un usuario</option>
           {students.data?.map((p) => <option key={p.id} value={p.id}>{p.name}{p.career ? " · " + p.career : ""}</option>)}
         </select></Field>
         <Empty items={students.data} message="No hay usuarios disponibles para asignar." />
-        <Field label="Profesional"><select name="professional" defaultValue={current}><option value="">Sin asignación</option>
+        <Field label="Profesional"><select name="professional" onChange={assignmentChanges.onChange} defaultValue={current}><option value="">Sin asignación</option>
           {result.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></Field>
         <Empty items={result.people} message="No hay profesionales disponibles para asignar." />

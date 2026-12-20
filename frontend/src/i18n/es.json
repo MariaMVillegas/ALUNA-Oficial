@@ -1,5 +1,10 @@
 {
   "messages": {
+    "Sin conexión": "Sin conexión",
+    "Volver a cuestionarios": "Volver a cuestionarios",
+    "Volver al listado": "Volver al listado",
+    "Volver a resultados": "Volver a resultados",
+    "Volver a citas": "Volver a citas",
     "Agenda semanal": "Agenda semanal",
     "Hora de Perú. Se publican los próximos 30 días. Las citas reservadas se conservan.": "Hora de Perú. Se publican los próximos 30 días. Las citas reservadas se conservan.",
     "Agenda semanal actualizada.": "Agenda semanal actualizada.",

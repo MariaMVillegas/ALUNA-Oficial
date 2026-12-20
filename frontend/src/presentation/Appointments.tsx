@@ -1,6 +1,7 @@
+import { Navigation, confirmDiscard, useViewState, Back, useExitGuard, useFormChanges } from "./navigation";
 import { WeeklySchedule } from "./WeeklySchedule";
 import { SkeletonScreen } from "./Skeletons";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useContext, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Tabs, TabItem, type TabsRef } from "flowbite-react";
 import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, History, Search, ShieldCheck, UserRound, Video } from "lucide-react";
 import { dataService, currentUser } from "../application/services";
@@ -29,16 +30,21 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
   onProfileView: (open: boolean) => void;
 }) {
   const professionals = useLoad(() => dataService.professionals());
-  const [directoryOpen, setDirectoryOpen] = useState(false);
-  const [profileId, setProfileId] = useState("");
+  const [directoryOpen, setDirectoryOpen] = useViewState("Appointments.directoryOpen", false, true);
+  const [profileId, setProfileId] = useViewState("Appointments.profileId", "", true);
   const profileTrigger = useRef<HTMLElement | null>(null);
-  const [search, setSearch] = useState("");
-  const [specialty, setSpecialty] = useState("");
-  const [day, setDay] = useState("");
-  const [slot, setSlot] = useState("");
+  const [search, setSearch] = useViewState("booking.search", "");
+  const [specialty, setSpecialty] = useViewState("Appointments.specialty", "");
+  const [day, setDay] = useViewState("Appointments.day", "");
+  const [slot, setSlot] = useViewState("Appointments.slot", "");
   const [motive, setMotive] = useState("");
   const [invalidMotive, setInvalidMotive] = useState(false);
-  const [step, setStep] = useState(0);
+  const nav = useContext(Navigation);
+  const [confirmation, setConfirmation] = useViewState("booking.confirm", false, true);
+  const step = !professional ? 0 : confirmation && motive ? 2 : 1;
+  useExitGuard((target) => !!motive && target?.fields.get("Appointments.professional") !== professional, next => {
+    if (confirmDiscard()) { setMotive(""); next(); }
+  });
   const stepHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -53,11 +59,12 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
   const person = people.find((candidate) => candidate.id === professional);
   const viewed = people.find((candidate) => candidate.id === profileId);
   useEffect(() => {
-    if (profileId && !viewed) {
+    onProfileView(!!viewed);
+    if (profileId && professionals.data && !viewed) {
       setProfileId("");
       onProfileView(false);
     }
-  }, [profileId, viewed, onProfileView]);
+  }, [profileId, viewed, professionals.data, onProfileView]);
   const specialties = [...new Set(people.flatMap((candidate) => candidate.specialty ? [candidate.specialty] : []))];
   const matches = people.filter((candidate) => normalizeSearch(candidate.name).includes(normalizeSearch(search))
     && (!specialty || specialty === candidate.specialty));
@@ -72,7 +79,7 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
   const selection = hours.find((item) => item.id === slot);
 
   function move(next: number) {
-    setStep(next);
+    if (next === 2 || confirmation) setConfirmation(next === 2);
     requestAnimationFrame(() => stepHeading.current?.focus());
   }
 
@@ -84,11 +91,10 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
   }
 
   function changeProfessional() {
-    setProfessional("");
-    setDay("");
-    setSlot("");
+    if (motive && !confirmDiscard()) return;
+    setMotive("");
+    if (nav) nav.list(); else setProfessional("");
     setInvalidMotive(false);
-    setStep(0);
     requestAnimationFrame(() => document.getElementById("booking-professionals-title")?.focus());
   }
 
@@ -133,9 +139,8 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
       onBooked({ name: person.name, schedule: dateLabel(selection.starts_at), modality: selection.modality });
       setSlot("");
       setDay("");
-      setProfessional("");
+      if (nav) nav.list(); else setProfessional("");
       setMotive("");
-      setStep(0);
       void refresh();
       goUpcoming();
     }, "Cita reservada.", "success", source ?? undefined);
@@ -230,13 +235,14 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
           <div><strong>Confidencialidad</strong><p>Respeta la confidencialidad y las normas de convivencia de ALUNA.</p></div>
         </aside>
         <div className="booking-actions">
-          <button type="button" className="booking-secondary" onClick={goUpcoming}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
+          <Back />
         </div>
       </>}
 
       {step === 1 && <>
         <h3 ref={stepHeading} tabIndex={-1}>Elige un horario</h3>
         <Feedback state={slots} skeleton="slots" />
+        {!hours.length && nav?.previousField("Appointments.profileId") === professional && <Back />}
         {!!dates.size && <fieldset className="appointment-picker">
           <legend>Calendario de disponibilidad</legend>
           <div className="appointment-calendar booking-dates">
@@ -268,7 +274,7 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
           {invalidMotive && <p className="auth-field-error" id="motive-error" role="alert">Escribe brevemente el motivo de tu cita.</p>}
           <p id="motive-help" className="text-sm text-muted">Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.</p>
           <div className="booking-actions">
-            <button type="button" className="booking-secondary" onClick={changeProfessional}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
+            <Back />
             <button className="aluna-button-primary" disabled={!person || !selection || slots.loading || !!slots.error}>Continuar a confirmación <ArrowRight size={16} aria-hidden="true" /></button>
           </div>
         </form>}
@@ -360,19 +366,21 @@ export function Appointments({
   role: Role;
   care?: boolean;
 }) {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [page, setPage] = useViewState("Appointments.page", 1);
+  const [query, setQuery] = useViewState("Appointments.query", "");
+  const [search, setSearch] = useViewState("Appointments.search", "");
+  const [status, setStatus] = useViewState("Appointments.status", "");
   const list = useLoad(
     () => dataService.appointmentsPage({ page, pageSize: 25, q: search, status }),
     [page, search, status],
   );
-  const [professional, setProfessional] = useState("");
+  const [professional, setProfessional] = useViewState("Appointments.professional", "", true);
   const slots = useLoad(() => dataService.slots(professional), [professional]);
   const action = useAction();
   const [cancel, setCancel] = useState<Row | null>(null),
-    [selected, setSelected] = useState<string | null>(null);
+    [selected, setSelected] = useViewState<string | null>("Appointments.selected", null, true);
+  const manual = useFormChanges();
+  const [tab, setTab] = useViewState("booking.tab", 0);
   const tabs = useRef<TabsRef>(null);
   const [viewingProfile, setViewingProfile] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt>();
@@ -380,6 +388,7 @@ export function Appointments({
   const isStudent = role === "student" && !care;
   const rows = list.data?.items ?? [];
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
@@ -414,6 +423,7 @@ export function Appointments({
   const renderStudentCard = (item: Row, featured = false) => (
     <StudentAppointmentCard key={item.id} appointment={item} featured={featured} busy={action.busy} cancel={() => setCancel(item)} />
   );
+  if (selected) return <Notes id={selected} key={selected} close={() => setSelected(null)} />;
   return (
     <div className={`appointments-page ${isStudent ? "student-appointments" : ""}`}>
       {isStudent ? <header className="student-booking-hero">
@@ -463,13 +473,13 @@ export function Appointments({
         event.stopPropagation();
         showTab(next);
       }}>
-        <Tabs aria-label="Vistas de mis citas" variant="underline" ref={tabs}>
-          <TabItem active title="Reservar cita" icon={CalendarPlus}>
+        <Tabs aria-label="Vistas de mis citas" variant="underline" ref={tabs} onActiveTabChange={setTab}>
+          <TabItem active={tab === 0} title="Reservar cita" icon={CalendarPlus}>
             <Booking professional={professional} setProfessional={setProfessional} slots={slots} action={action} onBooked={setReceipt} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
               await list.reload();
             }} />
           </TabItem>
-          <TabItem title="Próximas citas" icon={Clock}>
+          <TabItem active={tab === 1} title="Próximas citas" icon={Clock}>
           <div className="student-appointment-stack">
           <Feedback state={list} skeleton="upcoming" />
           {next ? renderStudentCard(next, true) : list.data && <div className="student-appointment student-appointment-featured" role="status"><p>No tienes citas próximas.</p></div>}
@@ -496,7 +506,7 @@ export function Appointments({
           <button type="button" className="aluna-button-primary student-appointment-refresh" onClick={refresh}>Actualizar</button>
           </div>
           </TabItem>
-          <TabItem title="Historial" icon={History}>
+          <TabItem active={tab === 2} title="Historial" icon={History}>
           <Panel title="Historial de citas" className="student-appointment-stack">
           <Feedback state={list} skeleton="appointments" />
           <Empty items={list.data && rows} message="Todavía no tienes citas registradas." />
@@ -515,7 +525,7 @@ export function Appointments({
       >
         {!care && role === "professional" && <WeeklySchedule refresh={slots.reload} />}
         {!care && role === "professional" && (
-          <form
+          <form onChange={manual.onChange}
             onSubmit={(e) => {
               e.preventDefault();
               const f = e.currentTarget,
@@ -526,6 +536,7 @@ export function Appointments({
                   starts_at: new Date(d.starts_at + "-05:00").toISOString(),
                   ends_at: new Date(d.ends_at + "-05:00").toISOString(),
                 });
+                manual.saved();
                 f.reset();
                 await slots.reload();
               }, "Horario publicado.");
@@ -610,9 +621,7 @@ export function Appointments({
           </details>
         )}
       </Panel>}
-      {selected && (
-        <Notes id={selected} key={selected} close={() => setSelected(null)} />
-      )}
+
       {cancel && (
         <Confirm
           message="¿Deseas cancelar esta cita? El horario volverá a estar disponible."
@@ -633,18 +642,20 @@ export function Appointments({
   );
 }
 function Notes({ id, close }: { id: string; close: () => void }) {
+  const changes = useFormChanges();
   const data = useLoad(() => dataService.notes(id), [id]),
     action = useAction();
   return (
     <Panel title="Notas de atención">
+      <Back label="Volver a citas" onClick={() => changes.leave(close)} />
       <Feedback state={data} skeleton="form" />
       <Feedback state={action} />
       {data.data && (
-        <form
+        <form onChange={changes.onChange}
           onSubmit={(e) => {
             e.preventDefault();
             const d = Object.fromEntries(new FormData(e.currentTarget));
-            void action.run(() => dataService.saveNotes(id, d));
+            void action.run(async () => { await dataService.saveNotes(id, d); changes.saved(); });
           }}
         >
           <Field label="Notas privadas del profesional">
@@ -664,19 +675,20 @@ function Notes({ id, close }: { id: string; close: () => void }) {
           <button disabled={action.busy}>Guardar notas</button>
         </form>
       )}
-      <button onClick={close}>Cerrar notas</button>
+
     </Panel>
   );
 }
 export function Patients() {
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
+  const [page, setPage] = useViewState("Appointments.page", 1);
+  const [query, setQuery] = useViewState("Appointments.query", "");
+  const [search, setSearch] = useViewState("Appointments.search", "");
   const data = useLoad(
     () => dataService.patientsPage({ page, pageSize: 25, q: search }),
     [page, search],
   );
   useEffect(() => {
+    if (query === search) return;
     const timeout = window.setTimeout(() => {
       setPage(1);
       setSearch(query);
