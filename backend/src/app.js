@@ -3,10 +3,24 @@ import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
-import { ZodError } from "zod";
+import { AppError } from "./domain/errors.js";
+import { z, ZodError } from "zod";
 import { router } from "./presentation/routes.js";
 import { pool } from "./infrastructure/database.js";
 import { storyAudioDirectory } from "./infrastructure/story-audio.js";
+// Explicit messages on individual schemas still take precedence.
+z.setErrorMap(issue => {
+  if (issue.code === "invalid_string" && issue.validation === "email")
+    return { message: "Ingresa un correo válido." };
+  if (issue.code === "too_small" && issue.path.at(-1) === "name" && issue.minimum === 2)
+    return { message: "Ingresa tu nombre con al menos dos caracteres." };
+  if (issue.code === "too_big")
+    return { message: "El valor supera el límite permitido. Redúcelo e inténtalo de nuevo." };
+  if (issue.code === "invalid_type" && issue.received === "undefined")
+    return { message: "Completa los campos obligatorios." };
+  return { message: "Revisa el formato de los datos e inténtalo de nuevo." };
+});
+
 export const app = express();
 app.set("trust proxy", 1);
 const origin = process.env.FRONTEND_URL || "http://localhost:4321";
@@ -32,7 +46,7 @@ app.use(
     limit: 300,
     standardHeaders: "draft-7",
     legacyHeaders: false,
-    message: { error: "Demasiadas solicitudes." },
+    message: { error: "Demasiados intentos. Inténtalo más tarde." },
   }),
 );
 app.get("/api/health", async (req, res) => {
@@ -56,7 +70,7 @@ app.use((err, req, res, next) => {
   if (err instanceof ZodError)
     return res
       .status(400)
-      .json({ error: err.issues.map((i) => i.message).join(" ") });
+      .json({ error: err.issues[0].message });
   if (err.code === "ER_DUP_ENTRY")
     return res
       .status(409)
@@ -64,7 +78,7 @@ app.use((err, req, res, next) => {
   if (err.status)
     return res.status(err.status).json({
       error:
-        err.type === "entity.parse.failed" ? "JSON inválido." : err.message,
+        err instanceof AppError ? err.message : "Revisa el formato de los datos e inténtalo de nuevo.",
     });
   console.error("Request error:", err.code || err.name);
   res.status(500).json({ error: "No se pudo completar la operación." });

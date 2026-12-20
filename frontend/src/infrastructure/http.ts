@@ -56,12 +56,19 @@ function messageForStatus(status: number): string | undefined {
   return undefined;
 }
 
+// Discard responses (including late 401s) from a previous identity.
+let sessionGeneration = 0;
+export function invalidateSessionRequests() {
+  sessionGeneration++;
+}
+
 export async function http<T = any>(
   path: string,
   method = "GET",
   body?: unknown,
   options: RequestOptions = {},
 ): Promise<T> {
+  const generation = sessionGeneration;
   let response: Response;
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), 90_000);
@@ -106,6 +113,8 @@ export async function http<T = any>(
       throw new HttpError("El servidor envió una respuesta inválida.", response.status);
     payload = {};
   }
+  if (generation !== sessionGeneration)
+    throw new DOMException("Session changed", "AbortError");
   if (!response.ok) {
     if (
       response.status === 401 &&
@@ -114,12 +123,11 @@ export async function http<T = any>(
       typeof window !== "undefined"
     )
       window.dispatchEvent(new Event("aluna:unauthorized"));
-    const mappedMessage = response.status === 401 && path === "/auth/login"
-      ? undefined
-      : messageForStatus(response.status);
+    const functional = response.status < 500 && (response.status !== 401 || path === "/auth/login")
+      ? errorFromPayload(payload) : undefined;
     throw new HttpError(
-      mappedMessage ||
-        errorFromPayload(payload) ||
+      functional ||
+        messageForStatus(response.status) ||
         "No se pudo completar la operación.",
       response.status,
     );

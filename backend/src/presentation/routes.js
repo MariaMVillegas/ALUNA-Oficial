@@ -1,3 +1,4 @@
+import { readSchedule, saveSchedule } from "../application/schedule-service.js";
 import { Router, raw } from "express";
 import { auth } from "../application/auth-service.js";
 import { myAccount } from "../application/my-account-service.js";
@@ -152,9 +153,11 @@ router.get(
   send(() => appointments.professionals()),
 );
 router.get("/professionals/:id/photo", sendPhoto((req) => appointments.professionalPhoto(req.params.id)));
+router.get("/schedule", roles("professional"), send(req => readSchedule(req.user.id)));
+router.put("/schedule", roles("professional"), send(req => saveSchedule(req.user.id, req.body)));
 router.get(
   "/slots",
-  send(() => appointments.slots()),
+  send((req) => appointments.slots(req.user, req.query.professionalId)),
 );
 router.post(
   "/slots",

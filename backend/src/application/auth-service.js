@@ -80,7 +80,9 @@ export const auth = {
     });
     if (user.active && !user.email_verified_at && user.onboarding !== "invited")
       return emailVerification.begin(user.id, { password: data.password });
-    ensure(false, 403, "Tu cuenta está inactiva o pendiente de aprobación.");
+    ensure(user.active && !user.deleted_at, 403, "Tu cuenta está inactiva. Contacta al administrador.");
+    ensure(user.email_verified_at, 403, "Abre el enlace de activación que recibiste por correo.");
+    ensure(false, 403, "Tu cuenta profesional está pendiente de aprobación. Inténtalo más tarde.");
   },
   async current(raw) {
     // Older cookies lack an idle deadline and require a fresh login.

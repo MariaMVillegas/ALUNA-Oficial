@@ -28,7 +28,7 @@ export function AnswerList({ item }: { item: Pick<Submission, "answers" | "quest
 
 function candidate(data: StudentEvaluations, version: Version) {
   const rows = data.history.filter((item) => item.version_id === version.id || (!item.version_id && version.id === baseVersion));
-  return rows.find((item) => item.state === "draft") ?? rows[0];
+  return rows.find((item) => item.state === "submitted") ?? rows[0];
 }
 
 export function QuestionnaireCard({ navigate }: { navigate: (page: string) => void }) {
@@ -40,7 +40,7 @@ export function QuestionnaireCard({ navigate }: { navigate: (page: string) => vo
     <p>{version?.description ?? "Evaluación voluntaria de bienestar emocional."}</p>
     <div className="live-actions"><span className="evaluation-privacy"><LockKeyhole size={16} aria-hidden="true" /> Confidencial</span>
       {version && <StatusBadge status={saved?.state === "submitted" ? "completed" : "pending"}
-        label={saved?.state === "submitted" ? "Completado" : saved?.state === "draft" ? "En progreso" : "Pendiente"} />}
+        label={saved?.state === "submitted" ? "Respondido" : saved?.state === "draft" ? "En progreso" : "Pendiente"} />}
       {saved?.state === "submitted" && <small>{when(saved)}</small>}
     </div>
     <Feedback state={data} skeleton="action" /><Feedback state={action} />
@@ -50,7 +50,7 @@ export function QuestionnaireCard({ navigate }: { navigate: (page: string) => vo
         const draft = await service.start(version.id);
         navigate("Cuestionarios:" + draft.id);
       }, "Cuestionario iniciado.", "success", event.currentTarget);
-    }}>{saved?.state === "submitted" ? "Consultar evaluación" : saved ? "Continuar cuestionario" : "Iniciar cuestionario"}</button>
+    }}>{saved?.state === "submitted" ? "Ver mis respuestas" : saved ? "Continuar cuestionario" : "Iniciar cuestionario"}</button>
       : <button onClick={() => navigate("Cuestionarios")}>Abrir cuestionarios</button>}
   </Panel>;
 }
@@ -227,7 +227,7 @@ export function InitialQuestionnaire({ navigate }: { navigate: (page: string) =>
     const version = data.catalog.find((item) => item.family_id === baseVersion);
     if (!version) throw Error("El cuestionario inicial no está disponible en este momento.");
     const saved = candidate(data, version);
-    return saved?.state === "draft" ? { id: saved.id } : service.start(version.id);
+    return saved ? { id: saved.id } : service.start(version.id);
   });
   if (opening.data) return <StudentQuestionnaires initialId={opening.data.id} navigate={navigate} />;
   return <Panel title={originalTitle}>
@@ -277,7 +277,8 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
   const categories = [...new Set([...(result?.catalog ?? []).map((v) => v.category), ...(result?.history ?? []).map((v) => v.category ?? "Bienestar emocional")])];
   const catalog = result?.catalog.filter((v) => (!category || v.category === category) &&
     (!filter || (candidate(result, v)?.state ?? "pending") === filter)) ?? [];
-  const history = result?.history.filter((row) => !row.creator_name && (!category || (row.category ?? "Bienestar emocional") === category) && (!filter || row.state === filter)) ?? [];
+  const completed = new Set(result?.history.filter(row => row.state === "submitted").map(row => row.version_id ?? baseVersion));
+  const history = result?.history.filter((row) => (row.state !== "draft" || !completed.has(row.version_id ?? baseVersion)) && !row.creator_name && (!category || (row.category ?? "Bienestar emocional") === category) && (!filter || row.state === filter)) ?? [];
   return <section className="student-questionnaires" aria-labelledby="student-questionnaires-title">
     <header className="student-questionnaire-hero">
       <nav aria-label="Ruta de navegación">
@@ -304,7 +305,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
       </label>
       <label><ClipboardCheck aria-hidden="true" /><span>Estado</span>
         <Select className="student-questionnaire-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Completado</option>
+          <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Respondido</option>
         </Select>
       </label>
     </div>
@@ -321,14 +322,14 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
           <div className="student-questionnaire-summary">
             <h3>{v.title}</h3><p>{v.description}</p>
             <div className="student-questionnaire-meta">
-              <QuestionnaireStatus complete={saved?.state === "submitted"} label={saved?.state === "submitted" ? "Completado" : saved ? "En progreso" : "Pendiente"} />
+              <QuestionnaireStatus complete={saved?.state === "submitted"} label={saved?.state === "submitted" ? "Respondido" : saved ? "En progreso" : "Pendiente"} />
               <span>{count} <span>{count === 1 ? "pregunta" : "preguntas"}</span></span>
             </div>
           </div>
           <Button type="button" className="student-questionnaire-primary" disabled={action.busy} onClick={() => {
-            if (saved?.state === "draft") select(saved.id);
+            if (saved) select(saved.id);
             else void action.run(async () => { const draft = await service.start(v.id); await data.reload(); select(draft.id); }, "Cuestionario iniciado.");
-          }}><Play aria-hidden="true" />{saved?.state === "draft" ? "Continuar" : saved ? "Responder nuevamente" : "Iniciar"}</Button>
+          }}><Play aria-hidden="true" />{saved?.state === "draft" ? "Continuar" : saved ? "Ver mis respuestas" : "Iniciar"}</Button>
         </article>;
       })}
     </Card>
@@ -341,10 +342,10 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
           <span className="student-questionnaire-icon"><ClipboardCheck aria-hidden="true" /></span>
           <div className="student-questionnaire-summary">
             <h3>{evaluationTitle(row)}</h3><p>{when(row)}</p>
-            <QuestionnaireStatus complete={row.state !== "draft"} label={row.state === "draft" ? "En progreso" : "Completado"} />
+            <QuestionnaireStatus complete={row.state !== "draft"} label={row.state === "draft" ? "En progreso" : "Respondido"} />
           </div>
           <Button type="button" className="student-questionnaire-secondary" onClick={() => select(row.id)}>
-            {row.state === "draft" ? "Continuar" : "Consultar evaluación"}<ChevronRight aria-hidden="true" />
+            {row.state === "draft" ? "Continuar" : "Ver mis respuestas"}<ChevronRight aria-hidden="true" />
           </Button>
         </li>)}</ListGroup>}
       </Card>

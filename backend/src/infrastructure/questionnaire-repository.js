@@ -9,7 +9,15 @@ export const versions = {
   family: (id, db) => repo.query("SELECT id,version,state FROM questionnaire_versions WHERE family_id=? ORDER BY version FOR UPDATE", [id], db),
 };
 
+export const initialVersion = "00000000-0000-4000-8000-000000000018";
 export const submissions = {
+  // Both submission routes hold the user lock before checking this history.
+  completed: async (user, version, db) => (await repo.query(
+    `SELECT id FROM questionnaires WHERE user_id=? AND state='submitted' AND recipient_id IS NULL
+       AND (version_id=? OR (version_id IS NULL AND ?=?))
+       ORDER BY COALESCE(submitted_at,created_at) DESC LIMIT 1`,
+    [user, version, version, initialVersion], db,
+  ))[0],
   own: (id) => repo.query(
     `SELECT q.id,q.version_id,q.state,q.answers,q.created_at,q.submitted_at,q.revision,q.recipient_id,
             v.title,v.category,v.questions,v.created_by,p.name AS creator_name,v.deadline

@@ -45,6 +45,23 @@ test("el entorno local conserva SMTP con STARTTLS", async () => {
   });
 });
 
+test("localhost usa OAuth sin SMTP y respeta un servidor SMTP explícito", async () => {
+  await withEnvironment({
+    NODE_ENV: "development",
+    FRONTEND_URL: "http://localhost:4321",
+    SMTP_HOST: "",
+    SMTP_FROM: "aluna@example.test",
+    GMAIL_CLIENT_ID: "test-client-id",
+    GMAIL_CLIENT_SECRET: "test-client-secret",
+    GMAIL_REFRESH_TOKEN: "test-refresh-token",
+    GMAIL_USER: "aluna@example.test",
+  }, () => {
+    assert.equal(requireMail().provider, "gmail");
+    process.env.SMTP_HOST = "localhost";
+    assert.equal(requireMail().provider, "smtp");
+  });
+});
+
 test("la configuración SMTP inválida indica nombres de campos sin exponer valores", async () => {
   await withEnvironment({
     NODE_ENV: "development",

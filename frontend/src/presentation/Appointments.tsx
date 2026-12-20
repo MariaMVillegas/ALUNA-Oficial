@@ -1,7 +1,8 @@
+import { WeeklySchedule } from "./WeeklySchedule";
 import { SkeletonScreen } from "./Skeletons";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Tabs, TabItem, type TabsRef } from "flowbite-react";
-import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, GraduationCap, History, Search, ShieldCheck, UserRound, UsersRound, Video } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, History, Search, ShieldCheck, UserRound, Video } from "lucide-react";
 import { dataService, currentUser } from "../application/services";
 import { HttpError } from "../infrastructure/http";
 import { useLoad, useAction } from "../application/hooks";
@@ -17,8 +18,10 @@ const bookingSteps = ["Profesional", "Horario", "Confirmación"] as const;
 
 type BookingReceipt = { name: string; schedule: string; modality: string };
 
-function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }: {
+function Booking({ professional, setProfessional, slots, action, refresh, goUpcoming, onProfileView, onBooked }: {
   onBooked: (receipt: BookingReceipt) => void;
+  professional: string;
+  setProfessional: (id: string) => void;
   slots: ReturnType<typeof useLoad<Row[]>>;
   action: ReturnType<typeof useAction>;
   refresh: () => Promise<void>;
@@ -31,7 +34,6 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
   const profileTrigger = useRef<HTMLElement | null>(null);
   const [search, setSearch] = useState("");
   const [specialty, setSpecialty] = useState("");
-  const [professional, setProfessional] = useState("");
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
   const [motive, setMotive] = useState("");
@@ -60,12 +62,13 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
   const matches = people.filter((candidate) => normalizeSearch(candidate.name).includes(normalizeSearch(search))
     && (!specialty || specialty === candidate.specialty));
   const available = (slots.data ?? []).filter((item) => item.professional_id === professional
-    && Number.isFinite(parseDateTime(item.starts_at).getTime()));
+    && parseDateTime(item.starts_at).getTime() > Date.now());
   const dates = new Map(available.map((item) => {
     const date = parseDateTime(item.starts_at);
     return [dayInLima(date), date];
   }));
-  const hours = available.filter((item) => !day || dayInLima(parseDateTime(item.starts_at)) === day);
+  const currentDay = dates.has(day) ? day : "";
+  const hours = available.filter((item) => !currentDay || dayInLima(parseDateTime(item.starts_at)) === currentDay);
   const selection = hours.find((item) => item.id === slot);
 
   function move(next: number) {
@@ -74,11 +77,19 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
   }
 
   function choose(candidate: DirectoryProfessional) {
-    if (professional === candidate.id) return;
     setProfessional(candidate.id);
     setDay("");
     setSlot("");
+    move(1);
+  }
+
+  function changeProfessional() {
+    setProfessional("");
+    setDay("");
+    setSlot("");
+    setInvalidMotive(false);
     setStep(0);
+    requestAnimationFrame(() => document.getElementById("booking-professionals-title")?.focus());
   }
 
   function showProfile(candidate: DirectoryProfessional) {
@@ -122,6 +133,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
       onBooked({ name: person.name, schedule: dateLabel(selection.starts_at), modality: selection.modality });
       setSlot("");
       setDay("");
+      setProfessional("");
       setMotive("");
       setStep(0);
       void refresh();
@@ -148,10 +160,21 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
   </div></div></>;
 
   return <>{profile}<div hidden={!!viewed}><div className="student-booking">
-    <section className="booking-card booking-people" aria-labelledby="booking-professionals-title">
+    {step !== 0 && person ? <section className="booking-card booking-profile">
+      <div className="booking-person">
+        <Portrait person={person} className="booking-portrait booking-portrait-large" />
+        <div className="booking-person-name" translate="no">
+          <strong>{person.name}</strong><small>{person.specialty}</small>
+        </div>
+      </div>
+      {person.license && <p><strong>Colegiatura</strong> <span translate="no">{person.license}</span></p>}
+      <button type="button" className="booking-secondary" onClick={changeProfessional} disabled={action.busy}>
+        <ArrowLeft size={16} aria-hidden="true" /> Cambiar profesional
+      </button>
+    </section> : <section className="booking-card booking-people" aria-labelledby="booking-professionals-title">
       <header className="booking-people-heading">
         <span className="aluna-icon-tile"><UserRound size={21} aria-hidden="true" /></span>
-        <div><h2 id="booking-professionals-title">Profesionales disponibles</h2>
+        <div><h2 id="booking-professionals-title" tabIndex={-1}>Profesionales disponibles</h2>
           <p>Conoce a nuestro equipo y agenda tu cita</p></div>
       </header>
       <div className="booking-filters">
@@ -173,15 +196,14 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
         message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
       {!!matches.length && <ul className="booking-people-list">
         {matches.map((candidate) => {
-          const active = professional === candidate.id;
-          return <li className="booking-person" key={candidate.id} data-selected={active}>
+          return <li className="booking-person" key={candidate.id}>
             <Portrait person={candidate} className="booking-portrait" />
             <div className="booking-person-name" translate="no"><strong>{candidate.name}</strong>{candidate.specialty && <small>{candidate.specialty}</small>}</div>
             <div className="booking-person-actions"><button type="button" className="booking-secondary"
               aria-describedby={`booking-person-${candidate.id}`} onClick={() => showProfile(candidate)}>Ver perfil</button>
-            <button type="button" className={active ? "aluna-button-primary" : "booking-secondary"} aria-pressed={active}
+            <button type="button" className="booking-secondary"
               aria-describedby={`booking-person-${candidate.id}`} onClick={() => choose(candidate)} disabled={action.busy}>
-              {active && <Check size={16} aria-hidden="true" />}{active ? "Seleccionado" : "Seleccionar"}
+              Seleccionar
             </button></div>
             <span className="sr-only" translate="no" id={`booking-person-${candidate.id}`}>{candidate.name}</span>
           </li>;
@@ -190,7 +212,7 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
       {!!people.length && <button type="button" className="directory-link" onClick={() => setDirectoryOpen(true)} disabled={action.busy}>
         Ver directorio de profesionales <ArrowRight size={16} aria-hidden="true" />
       </button>}
-    </section>
+    </section>}
 
     <section className="booking-card booking-process" aria-labelledby="booking-process-title">
       <header><h2 id="booking-process-title">Reserva tu cita</h2></header>
@@ -202,25 +224,13 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
 
       {step === 0 && <>
         <h3 ref={stepHeading} tabIndex={-1}>Selecciona a tu profesional</h3>
-        {person ? <div className="booking-profile">
-          <div className="booking-person">
-            <Portrait person={person} className="booking-portrait booking-portrait-large" />
-            <div className="booking-person-name" translate="no"><strong>{person.name}</strong>{person.specialty && <small>{person.specialty}</small>}</div>
-          </div>
-          {person.license && <p><strong>Colegiatura</strong> <span translate="no">{person.license}</span></p>}
-          {person.professionalDescription && <p className="booking-profile-description" translate="no">{person.professionalDescription}</p>}
-          {(person.professionalEducation || person.professionalCareAreas) && <dl className="booking-profile-details">
-            {person.professionalEducation && <div><dt><GraduationCap size={18} aria-hidden="true" /> Formación</dt><dd translate="no">{person.professionalEducation}</dd></div>}
-            {person.professionalCareAreas && <div><dt><UsersRound size={18} aria-hidden="true" /> Áreas de atención</dt><dd translate="no">{person.professionalCareAreas}</dd></div>}
-          </dl>}
-        </div> : <div className="booking-placeholder"><UserRound size={24} aria-hidden="true" /><p>Selecciona un profesional para continuar.</p></div>}
+        <div className="booking-placeholder"><UserRound size={24} aria-hidden="true" /><p>Selecciona un profesional para continuar.</p></div>
         <aside className="booking-privacy">
           <ShieldCheck size={21} aria-hidden="true" />
           <div><strong>Confidencialidad</strong><p>Respeta la confidencialidad y las normas de convivencia de ALUNA.</p></div>
         </aside>
         <div className="booking-actions">
           <button type="button" className="booking-secondary" onClick={goUpcoming}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
-          <button type="button" className="aluna-button-primary" disabled={!person} onClick={() => move(1)}>Continuar a horario <ArrowRight size={16} aria-hidden="true" /></button>
         </div>
       </>}
 
@@ -230,17 +240,17 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
         {!!dates.size && <fieldset className="appointment-picker">
           <legend>Calendario de disponibilidad</legend>
           <div className="appointment-calendar booking-dates">
-            <button type="button" aria-pressed={!day} onClick={() => { setDay(""); setSlot(""); }}>Todas las fechas</button>
+            <button type="button" aria-pressed={!currentDay} onClick={() => { setDay(""); setSlot(""); }}>Todas las fechas</button>
             {[...dates].sort(([a], [b]) => a.localeCompare(b)).map(([key, date]) => <button type="button" key={key}
-              aria-pressed={day === key} aria-label={formatDate(date)} onClick={() => { setDay(key); setSlot(""); }}>
+              aria-pressed={currentDay === key} aria-label={formatDate(date)} onClick={() => { setDay(key); setSlot(""); }}>
               <span>{weekday.format(date)}</span><strong>{formatDate(date).slice(0, 5)}</strong>
             </button>)}
           </div>
         </fieldset>}
         {slots.data && !slots.loading && !slots.error && !hours.length && <p className="aluna-empty" role="status">No hay horarios disponibles. Prueba otra fecha o profesional.</p>}
-        <form className="booking-form" onSubmit={(event) => {
+        {!!hours.length && <form className="booking-form" onSubmit={(event) => {
           event.preventDefault();
-          if (person && selection && !slots.loading) move(2);
+          if (person && selection && !slots.loading && !slots.error) move(2);
         }}>
           <Field label="Horarios disponibles">
             <select name="slot_id" required value={selection?.id ?? ""} onChange={(event) => setSlot(event.target.value)}>
@@ -258,10 +268,10 @@ function Booking({ slots, action, refresh, goUpcoming, onProfileView, onBooked }
           {invalidMotive && <p className="auth-field-error" id="motive-error" role="alert">Escribe brevemente el motivo de tu cita.</p>}
           <p id="motive-help" className="text-sm text-muted">Describe brevemente de qué te gustaría conversar. Evita compartir datos personales innecesarios.</p>
           <div className="booking-actions">
-            <button type="button" className="booking-secondary" onClick={() => move(0)}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
-            <button className="aluna-button-primary" disabled={!person || !selection || slots.loading}>Continuar a confirmación <ArrowRight size={16} aria-hidden="true" /></button>
+            <button type="button" className="booking-secondary" onClick={changeProfessional}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
+            <button className="aluna-button-primary" disabled={!person || !selection || slots.loading || !!slots.error}>Continuar a confirmación <ArrowRight size={16} aria-hidden="true" /></button>
           </div>
-        </form>
+        </form>}
       </>}
 
       {step === 2 && <>
@@ -358,7 +368,8 @@ export function Appointments({
     () => dataService.appointmentsPage({ page, pageSize: 25, q: search, status }),
     [page, search, status],
   );
-  const slots = useLoad(() => dataService.list("slots"));
+  const [professional, setProfessional] = useState("");
+  const slots = useLoad(() => dataService.slots(professional), [professional]);
   const action = useAction();
   const [cancel, setCancel] = useState<Row | null>(null),
     [selected, setSelected] = useState<string | null>(null);
@@ -454,8 +465,8 @@ export function Appointments({
       }}>
         <Tabs aria-label="Vistas de mis citas" variant="underline" ref={tabs}>
           <TabItem active title="Reservar cita" icon={CalendarPlus}>
-            <Booking slots={slots} action={action} onBooked={setReceipt} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
-              await Promise.all([list.reload(), slots.reload()]);
+            <Booking professional={professional} setProfessional={setProfessional} slots={slots} action={action} onBooked={setReceipt} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
+              await list.reload();
             }} />
           </TabItem>
           <TabItem title="Próximas citas" icon={Clock}>
@@ -502,6 +513,7 @@ export function Appointments({
             : "Historial de citas"
         }
       >
+        {!care && role === "professional" && <WeeklySchedule refresh={slots.reload} />}
         {!care && role === "professional" && (
           <form
             onSubmit={(e) => {
@@ -511,8 +523,8 @@ export function Appointments({
               void action.run(async () => {
                 await dataService.add("slots", {
                   ...d,
-                  starts_at: new Date(String(d.starts_at)).toISOString(),
-                  ends_at: new Date(String(d.ends_at)).toISOString(),
+                  starts_at: new Date(d.starts_at + "-05:00").toISOString(),
+                  ends_at: new Date(d.ends_at + "-05:00").toISOString(),
                 });
                 f.reset();
                 await slots.reload();
@@ -520,7 +532,7 @@ export function Appointments({
             }}
           >
             <h3>Publicar disponibilidad</h3>
-            <p>Selecciona las horas en la zona horaria de tu computadora.</p>
+            <p>Selecciona las horas de Perú (UTC−5).</p>
             <div className="live-grid">
               <Field label="Inicio">
                 <input type="datetime-local" name="starts_at" required />

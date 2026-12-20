@@ -1,4 +1,4 @@
-import { http, uploadStoryAudio } from "../infrastructure/http";
+import { http, HttpError, invalidateSessionRequests, uploadStoryAudio } from "../infrastructure/http";
 import type { User, Role, Row, ContentItem, PublicPost, MyAccount, DirectoryProfessional, PageResult } from "../domain/models";
 
 function normalizePageResult<T>(payload: PageResult<T> | T[], pageSize: number): PageResult<T> {
@@ -27,7 +27,7 @@ function updateAccount(account: MyAccount) {
   return account;
 }
 export const authService = {
-  clearSession() { currentUser = null; },
+  clearSession() { invalidateSessionRequests(); currentUser = null; },
   activity: (sessionId: string, ageSeconds: number) =>
     http("/auth/activity", "POST", { sessionId, ageSeconds }),
   async me(options: { allowAnonymous?: boolean } = {}) {
@@ -41,7 +41,10 @@ export const authService = {
   },
   async login(input: unknown) {
     const result = await http<User | EmailChallenge>("/auth/login", "POST", input);
-    if ("role" in result) currentUser = result;
+    if ("role" in result) {
+      invalidateSessionRequests();
+      currentUser = result;
+    }
     return result;
   },
   register: (input: unknown) => http<EmailChallenge>("/auth/register", "POST", input),
@@ -54,6 +57,7 @@ export const authService = {
     http<EmailChallenge>("/auth/invitation-status", "POST", { verificationToken }),
   async logout() {
     await http("/auth/logout", "POST");
+    invalidateSessionRequests();
     currentUser = null;
   },
   async profile(input: unknown) {
@@ -92,10 +96,29 @@ export const accountService = {
   remove: (id: string) => http<{ id: string; deleted: true }>("/users/" + id, "DELETE"),
 };
 // Este catálogo fija las rutas; la presentación usa operaciones de aplicación.
+type TimeRange = { start: string; end: string };
+export type ScheduleSettings = {
+  duration: number; modality: string; location: string;
+  days: (TimeRange & { day: number; breaks: TimeRange[] })[];
+  absences: { from: string; to: string }[];
+};
 export const dataService = {
+  async getSchedule() {
+    try {
+      return await http<{ available: false } | { available: true; settings: ScheduleSettings | null; revision: number }>("/schedule");
+    } catch (error) {
+      // During a rolling release the previous API has no weekly schedule route.
+      if (error instanceof HttpError && error.status === 404) return { available: false } as const;
+      throw error;
+    }
+  },
+  saveSchedule: (settings: ScheduleSettings, revision: number) =>
+    http<{ revision: number }>("/schedule", "PUT", { settings, revision }),
   uploadStoryAudio,
   health: () => http<{ status: string }>("/health", "GET", undefined, { suppressUnauthorized: true }),
   dashboard: () => http<Record<string, number>>("/dashboard"),
+  slots: (professionalId: string) =>
+    http<Row[]>(professionalId ? "/slots?professionalId=" + encodeURIComponent(professionalId) : "/slots"),
   professionals: () => http<DirectoryProfessional[]>("/professionals"),
   publicPosts: () =>
     http<PublicPost[]>("/posts/public", "GET", undefined, {

@@ -215,7 +215,7 @@ function restoredSection(role: Role) {
 }
 
 // Rendered statically by Astro. No account information or interactive controls.
-export function SessionShell() {
+export function SessionShell({ children }: { children?: ReactNode } = {}) {
   return <div className="app-shell session-shell">
     <aside className="sidebar" aria-hidden="true">
       <Logo />
@@ -236,7 +236,7 @@ export function SessionShell() {
       </header>
       <main className="workspace">
         <div className="mb-4" aria-hidden="true"><span className="skeleton-line sk-block sk-button" /></div>
-        <div id="session-shape" />
+        {children ?? <div id="session-shape" />}
       </main>
     </div>
   </div>;
@@ -751,7 +751,9 @@ function Auth({ view, go, enter }: {
     "aria-invalid": !!showError(key),
     "aria-describedby": showError(key) ? `auth-${key}-error` : undefined,
     value: fields[key],
-    onBlur: () => setTouched(previous => ({ ...previous, [key]: true })),
+    onBlur: () => {
+      if (fields[key].length) setTouched(previous => ({ ...previous, [key]: true }));
+    },
   });
   const hint = (key: keyof typeof errors) => showError(key) && (
     <p className="auth-field-error" id={`auth-${key}-error`}>{errors[key]}</p>
@@ -896,8 +898,10 @@ function Auth({ view, go, enter }: {
             <label className="flex items-center gap-2">
               <Checkbox id="auth-accepted" checked={accepted} required aria-invalid={!!showError("accepted")}
                 aria-describedby={showError("accepted") ? "auth-accepted-error" : undefined}
-                onBlur={() => setTouched(previous => ({ ...previous, accepted: true }))}
-                onChange={event => setAccepted(event.target.checked)} />
+                onChange={event => {
+                  setAccepted(event.target.checked);
+                  setTouched(previous => ({ ...previous, accepted: true }));
+                }} />
               Acepto los términos y la política de privacidad.
             </label>
           </fieldset>
@@ -1256,12 +1260,56 @@ function Workspace({
   );
 }
 
+const sessionSignal = "aluna:session-change";
+let sessionChannel: BroadcastChannel | undefined;
+function notifySessionChange() {
+  if (sessionChannel) sessionChannel.postMessage("changed");
+  else {
+    try { localStorage.setItem(sessionSignal, String(Date.now())); } catch { /* Storage disabled. */ }
+  }
+}
+
 export default function App({ children }: { children?: ReactNode }) {
+  const [generation, restart] = useState(0);
+  useEffect(() => {
+    // Never trust identity information from another tab. Remount and consult /auth/me.
+    const revalidate = () => {
+      authService.clearSession();
+      try {
+        sessionStorage.removeItem("aluna:section");
+        sessionStorage.removeItem("aluna:layout");
+      } catch { /* Optional navigation history. */ }
+      document.documentElement.setAttribute("data-aluna-restore", "");
+      restart(value => value + 1);
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key === sessionSignal) revalidate();
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) revalidate();
+    };
+    try {
+      sessionChannel = new BroadcastChannel(sessionSignal);
+      sessionChannel.onmessage = revalidate;
+    } catch { /* Use storage events instead. */ }
+    window.addEventListener("storage", storage);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      sessionChannel?.close();
+      sessionChannel = undefined;
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, []);
+  return <SessionApp key={generation} switching={generation > 0}>{children}</SessionApp>;
+}
+
+function SessionApp({ children, switching }: { children?: ReactNode; switching: boolean }) {
   const [publicView, setPublicView] = useState<PublicView>("landing");
   // undefined = checking, null = anonymous, Role = verified by the API.
   const [role, setRole] = useState<Role | null | undefined>(undefined);
   const sessionResolved = useRef(false);
-  const [restoring, setRestoring] = useState(false);
+  const [restoring, setRestoring] = useState(switching);
   const [resourcesRequested, requestResources] = useState(false);
   const [visitingLanding, setVisitingLanding] = useState(false);
   const [initialQuestionnaireRequest, requestInitialQuestionnaire] = useState(0);
@@ -1310,6 +1358,7 @@ export default function App({ children }: { children?: ReactNode }) {
       });
     const expired = () => {
       sessionResolved.current = true;
+      if (currentUser) notifySessionChange();
       authService.clearSession();
       markWorkspace(false);
       setRole(null);
@@ -1361,6 +1410,7 @@ export default function App({ children }: { children?: ReactNode }) {
             void authService
               .logout()
               .then(() => {
+                notifySessionChange();
                 markWorkspace(false);
                 setRole(null);
                 setVisitingLanding(false);
@@ -1400,6 +1450,7 @@ export default function App({ children }: { children?: ReactNode }) {
       markWorkspace(true);
       setStartupError("");
       setRole(authenticatedRole);
+      notifySessionChange();
     }} />;
   }, [publicView, role, profileVersion, children, visitingLanding, initialQuestionnaireRequest, resourcesRequested, startupError, startupRetryable, retrySession]);
 
@@ -1456,6 +1507,7 @@ export default function App({ children }: { children?: ReactNode }) {
     <InteractionShell>
       {role === undefined && publicView === "landing" && (
         <div className="session-preview">
+          {switching && !startupError && <SessionShell><WorkspaceFallback page="Inicio" role="student" /></SessionShell>}
           {startupError && <main className="mx-auto max-w-6xl p-6">
             <Feedback state={{ error: startupError, reload: retrySession }} />
           </main>}

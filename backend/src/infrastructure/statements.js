@@ -1,7 +1,23 @@
 // SQL parametrizado. Catálogo interno; no acepta identificadores del cliente.
 const approvedProfessional = `((u.email_verified_at IS NOT NULL AND u.professional_approved_at IS NOT NULL)
  OR (? = 1 AND u.onboarding='legacy' AND u.email IN ('profesional1@aluna.test','profesional2@aluna.test')))`;
+const slotList = (scheduled) => `SELECT s.id,s.professional_id,s.starts_at,s.ends_at,s.modality,u.name AS professional_name FROM slots s
+     JOIN users u ON u.id=s.professional_id
+     WHERE ${scheduled ? "s.listed=1 AND " : ""}s.starts_at>UTC_TIMESTAMP() AND u.role='professional' AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional}
+       AND (? IS NULL OR s.professional_id=?)
+       AND NOT EXISTS (
+         SELECT 1 FROM appointments a JOIN slots busy ON busy.id=a.slot_id
+         WHERE a.status<>'cancelled' AND (busy.professional_id=s.professional_id OR a.student_id=?)
+           AND busy.starts_at<s.ends_at AND busy.ends_at>s.starts_at
+       )
+     ORDER BY s.starts_at,s.id`;
+const lockSlot = (scheduled) => `SELECT s.* FROM slots s JOIN users u ON u.id=s.professional_id WHERE ${scheduled ? "s.listed=1 AND " : ""}s.id=? AND s.starts_at>UTC_TIMESTAMP() AND u.role='professional' AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional} FOR UPDATE`;
 export const statements = {
+  schedule_slots: slotList(true),
+  schedule_book: lockSlot(true),
+  schedule_manual: "SELECT id FROM slots WHERE professional_id=? AND starts_at<? AND ends_at>? AND (listed=1 OR recurring=0)",
+  slot_owner: "SELECT professional_id FROM slots WHERE id=?",
+  booking_owner: "SELECT s.professional_id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.id=?",
   account_2:
     "SELECT id,email,role,active,onboarding,email_verified_at FROM users WHERE role='admin' AND active=1 AND deleted_at IS NULL ORDER BY id FOR UPDATE",
   account_3: "SELECT * FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE",
@@ -43,7 +59,7 @@ export const statements = {
     `SELECT p.photo FROM users u JOIN account_profiles p ON p.user_id=u.id
      WHERE u.id=? AND u.role='professional' AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional} AND p.photo IS NOT NULL`,
   appointment_2:
-    `SELECT s.id,s.professional_id,s.starts_at,s.ends_at,s.modality,u.name AS professional_name FROM slots s JOIN users u ON u.id=s.professional_id WHERE s.starts_at>UTC_TIMESTAMP() AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional} AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id=s.id AND a.status<>'cancelled') ORDER BY s.starts_at`,
+    slotList(false),
   appointment_3: "SELECT id FROM users WHERE id=? FOR UPDATE",
   appointment_4:
     "SELECT id FROM slots WHERE professional_id=? AND starts_at<? AND ends_at>?",
@@ -68,11 +84,11 @@ export const statements = {
                s.starts_at DESC,a.id DESC LIMIT ? OFFSET ?`,
   appointment_6: "SELECT id FROM users WHERE id=? FOR UPDATE",
   appointment_7:
-    `SELECT s.* FROM slots s JOIN users u ON u.id=s.professional_id WHERE s.id=? AND s.starts_at>UTC_TIMESTAMP() AND u.active=1 AND u.deleted_at IS NULL AND ${approvedProfessional} FOR UPDATE`,
+    lockSlot(false),
   appointment_8:
-    "SELECT id FROM appointments WHERE slot_id=? AND status<>'cancelled'",
+    "SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE s.professional_id=? AND a.status<>'cancelled' AND s.starts_at<? AND s.ends_at>? LIMIT 1",
   appointment_9:
-    "SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.student_id=? AND a.status='confirmed' AND s.starts_at<? AND s.ends_at>?",
+    "SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.student_id=? AND a.status<>'cancelled' AND s.starts_at<? AND s.ends_at>?",
   appointment_10:
     "SELECT a.*,s.professional_id,s.starts_at FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.id=? FOR UPDATE",
   appointment_11:

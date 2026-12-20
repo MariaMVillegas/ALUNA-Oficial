@@ -106,11 +106,15 @@ export const questionnaires = {
       ensure(version && isOpen(version), 404, "Cuestionario no disponible.");
       const recipient = version.created_by ? await forms.recipient(versionId, u.id, db) : null;
       ensure(!version.created_by || recipient, 404, "Cuestionario no disponible.");
-      const draft = await submissions.draft(u.id, versionId, db);
+
       if (recipient) {
         const [previous] = await repo.query("SELECT id FROM questionnaires WHERE recipient_id=?", [recipient.id], db);
         if (previous) return previous;
+      } else {
+        const completed = await submissions.completed(u.id, version.id, db);
+        if (completed) return completed;
       }
+      const draft = await submissions.draft(u.id, versionId, db);
       return draft ?? repo.create("questionnaires", {
         user_id: u.id, version_id: versionId, recipient_id: recipient?.id ?? null, state: "draft",
         answers: JSON.stringify(json(version.questions).map(() => null)),
@@ -121,8 +125,13 @@ export const questionnaires = {
     uuid.parse(id);
     const d = edit.parse(input);
     return transaction(async (db) => {
+      await assignments.lockUser(u.id, db);
       const item = await submissions.lock(id, u.id, db);
       ensure(item, 404, "Evaluación no encontrada.");
+      if (!item.recipient_id) {
+        ensure(item.state !== "submitted" && !await submissions.completed(u.id, item.version_id, db),
+          409, "Ya respondiste esta versión. Consulta tus respuestas en el historial.");
+      }
       ensure(item.state === "draft" && Number(item.revision) === d.revision, 409, "La evaluación cambió. Vuelve a abrirla para recuperar la versión guardada.");
       const version = await versions.get(item.version_id, db);
       ensure(version, 409, "La versión de este cuestionario no está disponible.");
@@ -363,7 +372,7 @@ export const questionnaires = {
           [d.audience, d.studentId ?? null], db,
         );
         ensure(recipients.length, 400, "No hay usuarios activos para esta asignación.");
-        const [inserted] = await repo.query(
+        const inserted = await repo.query(
           `INSERT INTO questionnaire_recipients (id,version_id,student_id)
            SELECT UUID(),?,id FROM users
            WHERE role='student' AND active=1 AND deleted_at IS NULL AND (?='all' OR id=?)`,

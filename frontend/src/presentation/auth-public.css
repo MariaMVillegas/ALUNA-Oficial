@@ -1,9 +1,38 @@
 /* Only the public sign-in, registration, verification and recovery screens. */
 .auth-page.auth-public {
+  color-scheme: light;
   min-height: 100svh;
   grid-template-columns: minmax(0, 1fr);
   padding: clamp(1.25rem, 3vw, 3rem);
   background: radial-gradient(ellipse at 15% 15%, var(--color-lavender), transparent 58%), var(--color-page);
+}
+/* Flowbite's system dark mode can differ from the appearance chosen in ALUNA. */
+html:is(.theme-dark, [data-appearance="high"]) .auth-public { color-scheme: dark; }
+.auth-public .soft-card { color: var(--color-ink); }
+.auth-public .soft-card :is(label, legend, .live-field > span) { color: var(--color-ink); }
+.auth-public .soft-card label[for] { display: block; }
+.auth-public .soft-card input:not([type="checkbox"]) {
+  background-color: var(--color-page) !important;
+  color: var(--color-ink) !important;
+  caret-color: var(--color-ink);
+  border-color: color-mix(in srgb, var(--color-muted) 60%, var(--color-line)) !important;
+}
+.auth-public .soft-card input::placeholder { color: var(--color-muted) !important; opacity: 1; }
+.auth-public .soft-card input[type="checkbox"]:not(:checked) {
+  background-color: var(--color-surface) !important;
+  border-color: var(--color-muted) !important;
+}
+.auth-public .soft-card input[type="checkbox"]:checked { background-color: var(--color-primary) !important; }
+.auth-public .soft-card input:is([aria-invalid="true"], :user-invalid:not([aria-invalid])) {
+  border-color: var(--color-danger) !important;
+}
+.theme-dark .auth-public .auth-field-error { color: var(--color-danger); }
+html[data-appearance="high"] .auth-public .auth-field-error { color: var(--color-ink); }
+.auth-public .soft-card :is(.pointer-events-none svg, .password-toggle svg) { color: var(--color-ink); }
+.auth-public .soft-card div:has(> div > #auth-phone) > span {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-line);
 }
 .auth-public .auth-shell {
   width: min(100%, 76rem);
@@ -30,6 +59,15 @@
 }
 .auth-public .auth-visual-toolbar > :first-child { margin-inline-end: auto; }
 .auth-public .auth-visual-toolbar button { min-height: 44px; }
+.auth-public .auth-visual-toolbar .aluna-accessibility-toggle {
+  align-self: center;
+  padding: 0;
+  background: var(--color-surface);
+  color: var(--color-primary-deep);
+  border: 1px solid var(--color-line);
+}
+.auth-public .auth-visual-toolbar .aluna-accessibility-toggle svg { width: 1.75rem; height: 1.75rem; }
+.auth-public .auth-visual-toolbar .aluna-accessibility-toggle:hover { background: var(--color-lavender); }
 .auth-public .auth-kicker {
   display: inline-flex;
   align-items: center;
@@ -73,6 +111,8 @@
   z-index: -1;
 }
 .auth-public .auth-portrait img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -159,7 +199,10 @@ html[data-appearance="high"] .auth-public .success-ring { background: var(--colo
     border-radius: 50%;
     overflow: hidden;
   }
-  .auth-public .auth-portrait img { object-position: center 26%; }
+  .auth-public .auth-visual-panel .auth-portrait img {
+    border-radius: inherit;
+    object-position: center 26%;
+  }
   .auth-public .auth-shell .auth-form-panel { padding: 0; }
 }
 @media (max-width: 35rem) {

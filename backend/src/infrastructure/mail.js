@@ -16,7 +16,11 @@ export function requireMail() {
   if (!url || !["http:", "https:"].includes(url.protocol) || url.href !== url.origin + "/")
     invalid.push("FRONTEND_URL");
 
-  if (process.env.NODE_ENV === "production") {
+  const host = process.env.SMTP_HOST?.trim() || "";
+  const localGmail = process.env.NODE_ENV === "development" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url?.hostname) &&
+    !host && process.env.GMAIL_CLIENT_ID?.trim();
+  if (process.env.NODE_ENV === "production" || localGmail) {
     const clientId = process.env.GMAIL_CLIENT_ID?.trim() || "";
     const clientSecret = process.env.GMAIL_CLIENT_SECRET || "";
     const refreshToken = process.env.GMAIL_REFRESH_TOKEN || "";
@@ -32,7 +36,6 @@ export function requireMail() {
     return { provider: "gmail", clientId, clientSecret, refreshToken, user };
   }
 
-  const host = process.env.SMTP_HOST?.trim() || "";
   const from = process.env.SMTP_FROM?.trim() || "";
   const port = Number(process.env.SMTP_PORT || 587);
   const secureValue = process.env.SMTP_SECURE?.trim();

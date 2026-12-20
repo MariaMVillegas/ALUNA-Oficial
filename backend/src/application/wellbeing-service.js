@@ -1,3 +1,4 @@
+import { assignments, initialVersion, submissions } from "../infrastructure/questionnaire-repository.js";
 import { repo } from "../infrastructure/repository.js";
 import * as s from "../domain/schemas.js";
 import { z } from "zod";
@@ -49,13 +50,15 @@ export const wellbeing = {
     });
   },
   questionnaires: (u) => repo.execute("wellbeing_3", [u.id]),
-  answer: (u, input) =>
-    repo.create("questionnaires", {
-      user_id: u.id,
-      answers: JSON.stringify(
-        z.array(z.number().int().min(0).max(3)).length(8).parse(input.answers),
-      ),
-    }),
+  answer(u, input) {
+    const answers = z.array(z.number().int().min(0).max(3)).length(8).parse(input.answers);
+    return transaction(async db => {
+      await assignments.lockUser(u.id, db);
+      ensure(!await submissions.completed(u.id, initialVersion, db),
+        409, "Ya respondiste esta versión. Consulta tus respuestas en el historial.");
+      return repo.create("questionnaires", { user_id: u.id, answers: JSON.stringify(answers) }, db);
+    });
+  },
   async notifications(u, input = {}) {
     const { page: requestedPage, pageSize, q, status } = notificationQuery.parse(input);
     const pattern = searchPattern(q);
