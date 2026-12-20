@@ -17,14 +17,17 @@ type ReloadOptions = { feedback?: boolean };
 export function useLoad<T>(
   loader: () => Promise<T>,
   dependencies: unknown[] = [],
+  live = false,
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(""),
     [retryable, setRetryable] = useState(false),
     [loading, setLoading] = useState(true);
   const version = useRef(0);
+  const loadingRequest = useRef(false);
   async function reload(options: ReloadOptions = {}) {
     const n = ++version.current;
+    loadingRequest.current = true;
     setLoading(true);
     setError("");
     setRetryable(false);
@@ -46,15 +49,43 @@ export function useLoad<T>(
         if (options.feedback) emitFeedback("error", message, source);
       }
     } finally {
-      if (n === version.current) setLoading(false);
+      if (n === version.current) {
+        loadingRequest.current = false;
+        setLoading(false);
+      }
     }
   }
   useEffect(() => {
     void reload();
+    if (!live) return () => { version.current++; };
+    // Refresh in place. An explicit reload (read, filter, moderation) always wins.
+    const refresh = async () => {
+      if (loadingRequest.current || document.hidden || !navigator.onLine) return;
+      loadingRequest.current = true;
+      const request = version.current;
+      try {
+        const value = await loader();
+        if (request === version.current) {
+          setData(value);
+          setError("");
+          setRetryable(false);
+        }
+      } catch {
+        // Keep the last result and retry on the next tick.
+      } finally {
+        if (request === version.current) loadingRequest.current = false;
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       version.current++;
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, dependencies);
+  }, [...dependencies, live]);
   return { data, error, loading, reload, retryable };
 }
 export function useAction() {

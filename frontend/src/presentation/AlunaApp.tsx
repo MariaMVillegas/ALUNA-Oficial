@@ -5,6 +5,7 @@ import { authService, currentUser, dataService, type EmailChallenge } from "../a
 import { apiAsset, HttpError } from "../infrastructure/http";
 import { UserPortrait } from "./UserPortrait";
 import { useLoad } from "../application/hooks";
+import { wallDate } from "../i18n/formats";
 import { WorkspaceFallback } from "./Skeletons";
 import "./landing.css";
 import "./auth-public.css";
@@ -369,7 +370,7 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
   startupNotice?: ReactNode;
 }) {
   const wall = useLoad(() => !onReturn && document.documentElement.hasAttribute("data-aluna-restore")
-    ? Promise.resolve([]) : dataService.publicPosts());
+    ? Promise.resolve([]) : dataService.publicPosts(), [], true);
   const returnButton = useRef<HTMLButtonElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const publicNav = useRef<HTMLDivElement>(null);
@@ -615,6 +616,7 @@ function Landing({ go, onReturn, onSpecialistTest, onResources, startupNotice }:
                   <div>
                     <div className="font-semibold text-ink">Participante anónimo</div>
                     <div className="text-sm text-muted">{post.category}</div>
+                    <small>{wallDate(post.created_at)}</small>
                   </div>
                   <p translate="no" className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-muted">
                     {post.body}
@@ -1038,7 +1040,7 @@ function Workspace({
   const menuToggle = useRef<HTMLButtonElement>(null);
   const profile = useRef<HTMLDivElement>(null);
   const profileToggle = useRef<HTMLButtonElement>(null);
-  const notifications = useLoad(() => dataService.unreadNotifications(), [role, page]);
+  const notifications = useLoad(() => dataService.unreadNotifications(), [role, page], true);
   const unread = notifications.data?.count ?? 0;
   const nav = navByRole[role];
   const footerNav = role === "student" ? studentFooterNav : emptyNav;

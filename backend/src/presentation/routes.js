@@ -257,7 +257,7 @@ router.patch(
 );
 router.get(
   "/posts",
-  send((req) => community.posts(req.user)),
+  send((req) => community.posts(req.user, req.query)),
 );
 router.post(
   "/posts",

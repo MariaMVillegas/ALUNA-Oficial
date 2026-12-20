@@ -68,4 +68,12 @@ export const repo = {
   async notify(user_id, message, db) {
     await this.create("notifications", { user_id, message }, db);
   },
+  async notifyMany(ids, message, db) {
+    const recipients = [...new Set(ids)];
+    if (!recipients.length) return;
+    await query(
+      `INSERT INTO notifications (id,user_id,message) VALUES ${recipients.map(() => "(?,?,?)").join(",")}`,
+      recipients.flatMap(id => [randomUUID(), id, message]), db,
+    );
+  },
 };

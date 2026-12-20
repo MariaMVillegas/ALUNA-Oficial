@@ -4,7 +4,7 @@ import {
 import { useLoad } from "../application/hooks";
 import { currentUser, dataService } from "../application/services";
 import { activities, dateLabel, type Role } from "../domain/models";
-import { dayInLima, formatDate, parseDateTime } from "../i18n/formats";
+import { dayInLima, formatDate, parseDateTime, wallDate } from "../i18n/formats";
 import { RegionalFormats } from "./Accessibility";
 import { QuestionnaireCard } from "./Questionnaires";
 import { MoodTrend, moodLabels } from "./MoodTrend";
@@ -83,8 +83,19 @@ function StudentOverview({ navigate }: { navigate: Navigate }) {
   );
 }
 
+function WallPreview({ navigate }: { navigate: Navigate }) {
+  const wall = useLoad(dataService.publicPosts, [], true);
+  const latest = wall.data?.[0];
+  if (!latest) return null;
+  return <Panel title="Muro de la comunidad">
+    <small>{wallDate(latest.created_at)}</small>
+    <p translate="no" className="live-content line-clamp-3">{latest.body}</p>
+    <button className="aluna-link-button" onClick={() => navigate("Muro")}>Muro <ArrowRight size={16} aria-hidden="true" /></button>
+  </Panel>;
+}
+
 export function Dashboard({ role, navigate }: { role: Role; navigate: Navigate }) {
-  const metrics = useLoad(() => dataService.dashboard(), [role]);
+  const metrics = useLoad(() => dataService.dashboard(), [role], role === "admin");
   const entries = Object.entries(metrics.data ?? {}).filter(([key]) => key !== "upcoming" && metricLabels[key]);
   return (
     <div className="aluna-dashboard">
@@ -119,6 +130,7 @@ export function Dashboard({ role, navigate }: { role: Role; navigate: Navigate }
         </Panel>
         {role === "student" && <StudentOverview navigate={navigate} />}
       </div>
+      {role === "professional" && <WallPreview navigate={navigate} />}
       <details className="dashboard-locales"><summary>Formatos regionales</summary><RegionalFormats /></details>
     </div>
   );

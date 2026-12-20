@@ -27,6 +27,10 @@ const soles = new Intl.NumberFormat(peru, {
 });
 
 export const formatDate = (date: Date) => dateFormatter.format(date);
+export function wallDate(value: string) {
+  const date = parseDateTime(value);
+  return Number.isNaN(date.getTime()) ? value : `${formatDate(date)} – ${clocks[24].format(date)}`;
+}
 export const formatTime = (date: Date, hours: 12 | 24 = 24) => clocks[hours].format(date);
 export const formatPEN = (amount: number) => soles.format(amount);
 

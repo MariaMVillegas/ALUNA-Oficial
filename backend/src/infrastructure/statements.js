@@ -131,17 +131,21 @@ export const statements = {
         AND (?='' OR p.category LIKE ? ESCAPE '!' OR p.body LIKE ? ESCAPE '!')
       ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?`,
   community_19:
-    "SELECT id,category,body,created_at FROM posts WHERE status='published' ORDER BY created_at DESC LIMIT 6",
+    "SELECT id,category,body,created_at FROM posts WHERE status='published' ORDER BY created_at DESC,id DESC LIMIT 6",
   community_3: "INSERT IGNORE INTO likes (user_id,post_id) VALUES (?,?)",
   community_4: "DELETE FROM likes WHERE user_id=? AND post_id=?",
   community_5:
     "SELECT id,body,status,created_at FROM comments WHERE post_id=? AND (status='published' OR user_id=?) ORDER BY created_at LIMIT 100",
   community_6:
-    "SELECT id,body,category,status FROM posts WHERE status='pending'",
+    "SELECT id,body,category,status,created_at FROM posts WHERE status='pending' ORDER BY created_at DESC,id DESC",
   community_7:
-    "SELECT id,body,post_id,status FROM comments WHERE status='pending'",
+    "SELECT id,body,post_id,status,created_at FROM comments WHERE status='pending' ORDER BY created_at DESC,id DESC",
   community_8:
-    "SELECT r.id,r.post_id,r.reason,p.body FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.resolved=0",
+    "SELECT r.id,r.post_id,r.reason,p.body,p.created_at FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.resolved=0 ORDER BY p.created_at DESC,r.id DESC",
+  wall_recipients: `SELECT id,role,active,deleted_at,email,onboarding,email_verified_at,professional_approved_at
+    FROM users WHERE role=? AND active=1 AND deleted_at IS NULL AND id<>?`,
+  wall_lock: "SELECT status,user_id FROM posts WHERE id=? FOR UPDATE",
+  wall_announced: "SELECT 1 FROM audit_log WHERE target_id=? AND action IN ('wall.announced','moderation.published') LIMIT 1",
   community_9: "SELECT * FROM reports WHERE id=? FOR UPDATE",
   community_10:
     "SELECT c.*,EXISTS(SELECT 1 FROM favorites f WHERE f.content_id=c.id AND f.user_id=?) AS favorite FROM content c WHERE c.published=1 OR c.created_by=? ORDER BY c.created_at DESC",

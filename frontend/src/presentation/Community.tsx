@@ -7,7 +7,8 @@ import { Play, Heart, Lock, Check, LoaderCircle, XCircle, MessageCircle, Flag, B
 import { dataService, currentUser } from "../application/services";
 import { useAction, useLoad, useOfflineFavorites } from "../application/hooks";
 import { normalizeSearch } from "../application/search";
-import { dateLabel, statusLabel, type Role, type Row } from "../domain/models";
+import { statusLabel, type Role, type Row } from "../domain/models";
+import { wallDate } from "../i18n/formats";
 import { Panel, Field, Feedback, Empty, Pagination, StatusBadge, useEditorGuard } from "./ui";
 export function Wall() {
   const [page, setPage] = useViewState("Community.wall.page", 1);
@@ -18,6 +19,7 @@ export function Wall() {
   const data = useLoad(
     () => dataService.postsPage({ page, pageSize: 25, q: search, status, category }),
     [page, search, status, category],
+    true,
   );
   const action = useAction();
   const publish = useAction();
@@ -79,8 +81,8 @@ export function Wall() {
         setPhase(ok ? "success" : "error");
         if (ok) {
           setBody("");
-          setPage(1);
-          void data.reload();
+          if (page === 1) void data.reload();
+          else setPage(1);
         }
       }}>
         <textarea name="body" aria-label="¿Qué deseas compartir?" placeholder="¿Qué deseas compartir?" required maxLength={500} value={body} disabled={publish.busy} onChange={(e) => { setBody(e.target.value); setPhase("idle"); }} onInvalid={() => setPhase("error")} />
@@ -102,7 +104,7 @@ export function Wall() {
         <article className="live-row community-post" key={p.id}>
           <div className="community-post-heading">
             <span className="aluna-icon-tile"><MessageCircle size={20} aria-hidden="true" /></span>
-            <div><strong>{p.own ? "Tu publicación" : "Comunidad ALUNA"}</strong><small>{dateLabel(p.created_at)}</small></div>
+            <div><strong>{p.own ? "Tu publicación" : "Comunidad ALUNA"}</strong><small>{wallDate(p.created_at)}</small></div>
             <span className="aluna-category">{p.category}</span>
             {p.own && <StatusBadge status={p.status} />}
           </div>
@@ -173,7 +175,7 @@ function Comments({ id, changes }: { id: string; changes: ReturnType<typeof useF
       <Empty items={data.data && rows} message="Todavía no hay comentarios en esta publicación." />
       {rows.map((c) => (
         <p className="live-row" key={c.id}>
-          <span translate="no">{c.body}</span> · {statusLabel[c.status]}
+          <span translate="no">{c.body}</span> · {statusLabel[c.status]} · <small>{wallDate(c.created_at)}</small>
         </p>
       ))}
       <form onChange={changes.onChange}
@@ -200,7 +202,7 @@ function Comments({ id, changes }: { id: string; changes: ReturnType<typeof useF
   );
 }
 export function Moderation() {
-  const data = useLoad(() => dataService.moderation()),
+  const data = useLoad(() => dataService.moderation(), [], true),
     action = useAction();
   return (
     <Panel title="Moderación">
@@ -221,6 +223,7 @@ export function Moderation() {
           <Empty items={data.data?.[kind] || null} />
           {data.data?.[kind].map((p) => (
             <div className="live-row" key={p.id}>
+              {p.created_at && <small>{wallDate(p.created_at)}</small>}
               <p translate="no">{p.body}</p>
               {p.reason && <p>Reporte: <span translate="no">{p.reason}</span></p>}
               <div className="live-actions">

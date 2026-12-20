@@ -3,6 +3,27 @@ import { transaction } from "../infrastructure/database.js";
 import { ensure } from "../domain/errors.js";
 import * as s from "../domain/schemas.js";
 import { z } from "zod";
+import { maySignIn } from "../domain/onboarding.js";
+
+async function notifyWall(role, author, db) {
+  const users = await repo.execute("wall_recipients", [role, author], db);
+  const message = role === "admin"
+    ? "Hay una nueva publicación del muro pendiente de moderación."
+    : "Hay una nueva publicación en el muro de la comunidad.";
+  await repo.notifyMany(users.filter(maySignIn).map(user => user.id), message, db);
+}
+
+async function moderatePost(id, status, actor, db) {
+  // Serialize approval and report resolution before checking the first publication.
+  const [post] = await repo.execute("wall_lock", [id], db);
+  ensure(post, 404, "Publicación no encontrada.");
+  if (post.status === status) return;
+  await repo.update("posts", id, { status }, db);
+  if (status === "published" && !(await repo.execute("wall_announced", [id], db)).length) {
+    await notifyWall("professional", post.user_id, db);
+    await repo.audit(actor, "wall.announced", id, db);
+  }
+}
 const pageFields = {
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
@@ -43,8 +64,14 @@ export const community = {
     ]);
     return pageResult(items, page, query.pageSize, total);
   },
-  post: (u, input) =>
-    repo.create("posts", { user_id: u.id, ...s.post.parse(input) }),
+  async post(u, input) {
+    const fields = s.post.parse(input);
+    return transaction(async db => {
+      const post = await repo.create("posts", { user_id: u.id, ...fields }, db);
+      await notifyWall("admin", u.id, db);
+      return post;
+    });
+  },
   async like(u, id) {
     await visible(u, id);
     await repo.execute("community_3", [u.id, id]);
@@ -70,7 +97,7 @@ export const community = {
     const items = await repo.query(
       `SELECT id,body,status,created_at FROM comments
         WHERE post_id=? AND (status='published' OR user_id=?)
-        ORDER BY created_at,id LIMIT ? OFFSET ?`,
+        ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`,
       [id, u.id, query.pageSize, (page - 1) * query.pageSize],
     );
     return pageResult(items, page, query.pageSize, total);
@@ -97,11 +124,13 @@ export const community = {
       if (d.kind === "report") {
         const [r] = await repo.execute("community_9", [d.id], db);
         ensure(r, 404, "Reporte no encontrado.");
-        await repo.update("posts", r.post_id, { status: d.status }, db);
+        await moderatePost(r.post_id, d.status, u.id, db);
         await repo.update("reports", r.id, { resolved: true }, db);
+      } else if (d.kind === "post") {
+        await moderatePost(d.id, d.status, u.id, db);
       } else {
         await repo.update(
-          d.kind === "post" ? "posts" : "comments",
+          "comments",
           d.id,
           { status: d.status },
           db,

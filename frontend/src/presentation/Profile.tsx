@@ -6,6 +6,7 @@ import { feedbackPreferences, saveFeedbackPreferences } from "../application/fee
 import { authService, dataService } from "../application/services";
 import { useLoad, useAction } from "../application/hooks";
 import { dateLabel } from "../domain/models";
+import { wallDate } from "../i18n/formats";
 import { Panel, Field, Feedback, Empty, Pagination, StatusBadge } from "./ui";
 import { MyAccountPage } from "./MyAccount";
 
@@ -35,6 +36,7 @@ export function Notifications() {
   const data = useLoad(
     () => dataService.notificationPage({ page, pageSize: 25, q: search, status }),
     [page, search, status],
+    true,
   );
   const action = useAction();
   const rows = data.data?.items ?? [];
@@ -69,7 +71,7 @@ export function Notifications() {
       {rows.map((n) => (
         <article className="live-row notification-row" key={n.id}>
           <span className="aluna-icon-tile"><Bell size={18} aria-hidden="true" /></span>
-          <div><p>{n.message}</p><small>{dateLabel(n.created_at)}</small>
+          <div><p>{n.message}</p><small>{wallDate(n.created_at)}</small>
           <StatusBadge status={n.is_read ? "read" : "unread"} label={n.is_read ? "Leída" : "Sin leer"} />
           </div>
           {!n.is_read && (
