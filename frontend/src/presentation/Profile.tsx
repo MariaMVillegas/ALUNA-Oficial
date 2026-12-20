@@ -66,8 +66,10 @@ export function Notifications() {
           </select>
         </Field>
       </div>
-      <Feedback state={data} skeleton="notifications" />
-      <Empty items={data.data && rows} />
+      <Feedback state={data} context="Notificaciones" skeleton="notifications" />
+      <Empty items={data.data && rows} message="Todavía no tienes notificaciones."
+        filteredMessage="No hay notificaciones con estos filtros."
+        reset={search || status ? () => { setQuery(""); setSearch(""); setStatus(""); setPage(1); } : undefined} />
       {rows.map((n) => (
         <article className="live-row notification-row" key={n.id}>
           <span className="aluna-icon-tile"><Bell size={18} aria-hidden="true" /></span>

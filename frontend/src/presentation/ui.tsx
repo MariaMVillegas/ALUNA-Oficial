@@ -1,5 +1,5 @@
 import { useExitGuard } from "./navigation";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { statusLabel } from "../domain/models";
 import { SkeletonScreen, type SkeletonVariant } from "./Skeletons";
@@ -44,9 +44,44 @@ export function Panel({
     </section>
   );
 }
+type ReadFailure = {
+  label: string;
+  message: string;
+  retry?: () => unknown;
+  partial: boolean;
+};
+const FailureContext = createContext<((failure: ReadFailure) => () => void) | null>(null);
+
+// Only group reads. Form submissions and their feedback stay local.
+export function ReadFeedbackGroup({ children }: { children: ReactNode }) {
+  const [failures, setFailures] = useState<ReadFailure[]>([]);
+  const register = useCallback((failure: ReadFailure) => {
+    setFailures(previous => [...previous, failure]);
+    return () => setFailures(previous => previous.filter(item => item !== failure));
+  }, []);
+  const messages = [...new Set(failures.map(item => item.message))];
+  return <>
+    {!!messages.length && <div role="alert" className="live-error" data-ui-state={failures.some(item => item.partial) ? "partial" : "error"}>
+      <CircleAlert size={18} aria-hidden="true" />
+      <div>
+        {failures.some(item => item.partial) && <strong>Se muestran los datos disponibles. </strong>}
+        {messages.map(message => <div key={message}>
+          {failures.filter(item => item.message === message).map(({ label }, index) =>
+            <strong key={label}>{index > 0 && ", "}<span>{label}</span></strong>)}
+          {" · "}<span>{message}</span>
+        </div>)}
+      </div>
+      {failures.some(item => item.retry) && <button type="button" className="load-retry"
+        onClick={() => failures.forEach(item => void item.retry?.())}>Reintentar</button>}
+    </div>}
+    <FailureContext.Provider value={register}>{children}</FailureContext.Provider>
+  </>;
+}
+
 export function Feedback({
   state,
   skeleton,
+  embedded = false,
   context,
 }: {
   state: {
@@ -59,6 +94,7 @@ export function Feedback({
     reload?: (options?: { feedback?: boolean }) => unknown;
   };
   skeleton?: SkeletonVariant;
+  embedded?: boolean;
   context?: string;
 }) {
   const [slow, setSlow] = useState(false);
@@ -72,13 +108,24 @@ export function Feedback({
   }, [waiting]);
   const hasData = state.data != null;
   const partial = !!state.error && hasData;
+  const register = useContext(FailureContext);
+  const grouped = register && context && state.reload && state.error;
+  const reload = useRef(state.reload);
+  useLayoutEffect(() => { reload.current = state.reload; });
+  useLayoutEffect(() => {
+    if (!register || !context || !grouped) return;
+    return register({
+      label: context, message: grouped, partial,
+      retry: state.retryable === false ? undefined : () => reload.current?.(),
+    });
+  }, [register, context, grouped, partial, state.retryable]);
   const placeholder = state.loading && !hasData && skeleton;
   const refreshing = state.loading && hasData;
 
   return (
     <>
       {(state.loading || state.busy) && (
-        <div className="aluna-loading" data-refreshing={refreshing || undefined} role="status" aria-live="polite" aria-busy={waiting} data-ui-state={uiState}>
+        <div className={embedded && !hasData && !slow ? "sr-only" : "aluna-loading"} data-refreshing={refreshing || undefined} role="status" aria-live="polite" aria-busy={waiting} data-ui-state={uiState}>
           <span className={placeholder ? "sr-only" : undefined}>{refreshing ? "Actualizando datos." : state.loading ? "Cargando…" : "Procesando…"}</span>
           {placeholder && <SkeletonScreen variant={placeholder} />}
           {waiting && slow && (
@@ -88,11 +135,11 @@ export function Feedback({
           )}
         </div>
       )}
-      {state.error && (
+      {state.error && !grouped && (
         <p className="live-error" role="alert" data-ui-state={uiState}>
           <CircleAlert size={18} aria-hidden="true" />
           <span>
-            {context && <strong>{context} · </strong>}
+            {context && <strong><span>{context}</span> · </strong>}
             {partial && <strong>Se muestran los datos disponibles. </strong>}
             {state.error}
           </span>
@@ -125,10 +172,20 @@ export function Field({
     </label>
   );
 }
-export function Empty({ items, message = "Todavía no hay registros." }: { items: unknown[] | null; message?: string }) {
-  return items?.length === 0 ? (
-    <p className="aluna-empty" role="status" aria-live="polite" data-ui-state="empty">{message}</p>
-  ) : null;
+export function Empty({ items, message = "Todavía no hay registros.", reset, filteredMessage = "No se encontraron resultados." }: {
+  items: unknown[] | null;
+  message?: string;
+  reset?: () => void;
+  filteredMessage?: string;
+}) {
+  if (items?.length !== 0) return null;
+  if (!reset) return <p className="aluna-empty" role="status" aria-live="polite" data-ui-state="empty">{message}</p>;
+  return (
+    <div className="aluna-empty" role="status" aria-live="polite" data-ui-state="empty">
+      <span>{filteredMessage}</span>
+      <button type="button" className="aluna-link-button" onClick={reset}>Limpiar búsqueda</button>
+    </div>
+  );
 }
 
 export function Pagination({

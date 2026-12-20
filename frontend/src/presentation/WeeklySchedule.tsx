@@ -13,7 +13,7 @@ const defaults: ScheduleSettings = { duration:60, days:[], absences:[], modality
 
 export function WeeklySchedule({ refresh }: { refresh: () => Promise<void> }) {
   const state = useLoad(dataService.getSchedule);
-  if (!state.data) return <Feedback state={state} skeleton="schedule" />;
+  if (!state.data) return <Feedback state={state} context="Agenda semanal" skeleton="weeklySummary" />;
   if (!state.data.available) return null;
   return <Editor initial={state.data.settings ?? defaults} revision={state.data.revision} refresh={refresh} />;
 }

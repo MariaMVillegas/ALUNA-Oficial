@@ -98,8 +98,10 @@ export function Wall() {
         </div>
         <span className="wall-result" role="status" aria-live="polite">{phase === "success" ? "Publicación enviada a moderación." : phase === "error" ? (publish.error || "Revisa el contenido antes de enviar.") : ""}</span>
       </form>
-      <Feedback state={data} skeleton="posts" />
-      <Empty items={data.data && rows} />
+      <Feedback state={data} context="Muro" skeleton="posts" />
+      <Empty items={data.data && rows} message="Todavía no hay publicaciones."
+        filteredMessage="No hay publicaciones con estos filtros."
+        reset={search || status || category ? () => { setQuery(""); setSearch(""); setCategory(""); setStatus(""); setPage(1); } : undefined} />
       {rows.map((p) => (
         <article className="live-row community-post" key={p.id}>
           <div className="community-post-heading">
@@ -206,7 +208,7 @@ export function Moderation() {
     action = useAction();
   return (
     <Panel title="Moderación">
-      <Feedback state={data} />
+      <Feedback state={data} embedded context="Moderación" />
       <Feedback state={action} />
       {(["posts", "comments", "reports"] as const).map((kind, i) => (
         <div key={kind}>
@@ -219,8 +221,8 @@ export function Moderation() {
               ][i]
             }
           </h3>
-          {data.loading && !data.data && <SkeletonScreen variant="records" />}
-          <Empty items={data.data?.[kind] || null} />
+          {data.loading && !data.data && <SkeletonScreen variant={kind === "posts" ? "moderationPost" : "moderationQueue"} />}
+          <Empty items={data.data?.[kind] || null} message={["No hay publicaciones pendientes.", "No hay comentarios pendientes.", "No hay reportes."][i]} />
           {data.data?.[kind].map((p) => (
             <div className="live-row" key={p.id}>
               {p.created_at && <small>{wallDate(p.created_at)}</small>}
@@ -432,9 +434,9 @@ export function Content({
         <button type="button" aria-pressed={!category} onClick={() => { setCategory(""); setPage(1); }}>Todas las categorías</button>
         {categories.map((name) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(name); setPage(1); }}>{name}</button>)}
       </div>}
-      <Feedback state={data} skeleton={kind === "story" ? "stories" : "resources"} />
+      <Feedback state={data} context={kind === "story" ? "Cuentos" : "Recursos"} skeleton={kind === "story" ? "stories" : "resources"} />
       {data.data && !data.loading && !data.error && !visibleRows.length && <>
-        <Empty items={visibleRows} message="No se encontraron resultados." />
+        <Empty items={visibleRows} message={search || category ? "No se encontraron resultados." : favorites ? "Todavía no tienes favoritos." : kind === "story" ? "Todavía no hay cuentos publicados." : "Todavía no hay recursos publicados."} />
         {(query || search || category || favorites) && <div className="live-actions">
           <button type="button" onClick={() => {
             setQuery(""); setSearch(""); setCategory(""); setFavorites(false); setPage(1);

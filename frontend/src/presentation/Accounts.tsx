@@ -254,7 +254,7 @@ export function Accounts({ role }: { role: Role }) {
           </div>
         </form>
       )}
-      <Feedback state={list} />
+      <Feedback state={list} embedded context={copy.title} />
       <div className="live-scroll" role="region" aria-label={copy.title} tabIndex={0}>
         <table aria-label={copy.title}>
           <thead>
@@ -320,7 +320,9 @@ export function Accounts({ role }: { role: Role }) {
           </tbody>
         </table>
       </div>
-      <Empty items={list.data ? rows : null} message="No hay cuentas que coincidan con esta búsqueda y filtro." />
+      <Empty items={list.data ? rows : null} message={professional ? "Todavía no hay profesionales registrados." : role === "admin" ? "Todavía no hay administradores registrados." : "Todavía no hay usuarios registrados."}
+        filteredMessage="No hay cuentas que coincidan con esta búsqueda y filtro."
+        reset={search || filter !== "all" ? () => { setQuery(""); setSearch(""); setFilter("all"); setPage(1); } : undefined} />
       {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
       <button className="account-refresh" onClick={() => list.reload({ feedback: true })}><RefreshCw size={17} aria-hidden="true" />Actualizar lista</button>
       {guard.dialog}

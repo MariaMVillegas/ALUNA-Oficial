@@ -44,7 +44,7 @@ export function QuestionnaireCard({ navigate }: { navigate: (page: string) => vo
         label={saved?.state === "submitted" ? "Respondido" : saved?.state === "draft" ? "En progreso" : "Pendiente"} />}
       {saved?.state === "submitted" && <small>{when(saved)}</small>}
     </div>
-    <Feedback state={data} skeleton="action" /><Feedback state={action} />
+    <Feedback state={data} context="Cuestionarios" skeleton="action" /><Feedback state={action} />
     {data.loading && !data.data ? null : version ? <button className="aluna-button-primary" disabled={action.busy} onClick={(event) => {
       if (saved) navigate("Cuestionarios:" + saved.id);
       else void action.run(async () => {
@@ -305,8 +305,12 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
     </div>
     <Card theme={cardTheme} className="student-questionnaire-card">
       <QuestionnaireHeading icon={ClipboardList} title="Cuestionarios disponibles" description="Explora y completa los cuestionarios para conocer tu bienestar." />
-      <Feedback state={data} skeleton="questionnaires" />
-      {result && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>No hay cuestionarios para este filtro.</QuestionnaireEmpty>}
+      <Feedback state={data} context="Cuestionarios" skeleton="questionnaires" />
+      {result && catalog.length === 0 && <QuestionnaireEmpty icon={ClipboardList}>
+        {category || filter ? <>No hay cuestionarios para este filtro.
+          <button type="button" className="aluna-link-button" onClick={() => { setCategory(""); setFilter(""); }}>Limpiar búsqueda</button>
+        </> : "Todavía no hay cuestionarios en el catálogo."}
+      </QuestionnaireEmpty>}
       {catalog.map((v) => {
         const saved = result && candidate(result, v);
         const count = fromJSON<Question[]>(v.questions).length;
@@ -331,7 +335,7 @@ export function StudentQuestionnaires({ initialId, navigate }: { initialId?: str
       <Card theme={cardTheme} className="student-questionnaire-card">
         <QuestionnaireHeading icon={Clock3} title="Historial" description="Revisa los cuestionarios que ya completaste." />
         {data.loading && !data.data && <SkeletonScreen variant="record" />}
-        {result && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>Todavía no hay registros.</QuestionnaireEmpty>}
+        {result && history.length === 0 && <QuestionnaireEmpty icon={Clock3}>{category || filter ? "No se encontraron resultados." : "Todavía no tienes respuestas guardadas."}</QuestionnaireEmpty>}
         {history.length > 0 && <ListGroup className="student-questionnaire-list">{history.map((row) => <li className="student-questionnaire-record" key={row.id}>
           <span className="student-questionnaire-icon"><ClipboardCheck aria-hidden="true" /></span>
           <div className="student-questionnaire-summary">

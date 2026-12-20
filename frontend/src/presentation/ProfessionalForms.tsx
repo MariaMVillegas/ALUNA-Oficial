@@ -172,12 +172,14 @@ export function ProfessionalForms() {
       }}>{label}</button>)}
     </div>
     <Feedback state={action} />
+    {tab === "Respuestas generales" && myForms.error && <Feedback state={myForms} context="Mis formularios" />}
     {tab === "Respuestas generales" && <>
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
       <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setGeneralPage(1); }}><option value="">Todos</option>
         {Object.entries(reviewStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field></div>
-      <Feedback state={general} skeleton="responses" />
-      <Empty items={general.data ? rows : null} message="No hay respuestas generales autorizadas para este filtro." />
+      <Feedback state={general} context="Respuestas generales" skeleton="responses" />
+      <Empty items={general.data ? rows : null} message="Todavía no hay respuestas autorizadas." filteredMessage="No hay respuestas generales autorizadas para este filtro."
+        reset={generalSearch || filter ? () => { setQuery(""); setGeneralSearch(""); setFilter(""); setGeneralPage(1); } : undefined} />
       {!!rows.length && <div className="live-scroll" role="region" aria-label="Respuestas autorizadas desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Ocupación</th><th>Cuestionario</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{rows.map((item) => <tr key={item.consent_id}><td>{item.name}</td><td>{item.career || "—"}</td><td>{evaluationTitle(item)}</td><td>{when(item)}</td>
           <td><StatusBadge status={item.review_state === "reviewed" ? "completed" : "pending"} label={reviewStates[item.review_state]} /></td>
@@ -185,7 +187,7 @@ export function ProfessionalForms() {
       {general.data && <Pagination page={general.data.page} pages={general.data.pages} total={general.data.total} onChange={setGeneralPage} />}
     </>}
     {tab === "Mis formularios" && <>
-      <Feedback state={myForms} skeleton="records" /><Empty items={myForms.data} message="Todavía no has creado formularios." />
+      <Feedback state={myForms} context="Mis formularios" skeleton="records" /><Empty items={myForms.data} message="Todavía no has creado formularios." />
       {myForms.data?.map((item) => <article key={item.id} className="live-row evaluation-history">
         <strong>{item.title}</strong><p>{item.description}</p><small>{dateLabel(item.created_at)} · Versión {item.version}</small>
         <p>{item.audience === "all" ? "Todos los usuarios activos al publicar" : item.target_name ?? "Asignación individual"}</p>
@@ -220,7 +222,9 @@ export function ProfessionalForms() {
           <option value="">Todos</option><option value="pending">Pendiente</option><option value="draft">En progreso</option><option value="submitted">Respondido</option>
         </select></Field>
       </div>
-      {formId && <Feedback state={roster} skeleton="recipients" />}<Empty items={roster.data?.items ?? null} message="Este formulario todavía no tiene destinatarios." />
+      {formId && <Feedback state={roster} context="Respuestas recibidas" skeleton="recipients" />}
+      <Empty items={roster.data?.items ?? null} message="Este formulario todavía no tiene destinatarios."
+        reset={rosterSearch || rosterStatus ? () => { setRosterQuery(""); setRosterSearch(""); setRosterStatus(""); setRosterPage(1); } : undefined} />
       {!!recipientRows.length && <div className="live-scroll" role="region" aria-label="Destinatarios del formulario desplazables" tabIndex={0}><table><thead><tr><th>Usuario</th><th>Asignación</th><th>Fecha de respuesta</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>{recipientRows.map((item, i) => <tr key={i}><td>{item.name}</td><td>{dateLabel(item.assigned_at)}</td>
           <td>{item.submitted_at ? dateLabel(item.submitted_at) : "—"}</td><td>{states[item.response_state]}</td>

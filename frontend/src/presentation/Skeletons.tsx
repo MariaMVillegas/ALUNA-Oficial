@@ -203,6 +203,9 @@ const layouts = {
   </div>)}</div>,
   upcoming: () => appointment(true),
   appointments: () => appointment(false),
+  weeklySummary: () => <div className="mb-4 flex h-6 items-center"><Block shape="short" /></div>,
+  moderationPost: () => <div className="live-row sk-stack min-h-36"><Copy /><Block shape="sk-button" /></div>,
+  moderationQueue: () => <div className="aluna-empty"><Block shape="medium" /></div>,
   schedule: () => repeat(2, i => <div key={i} className="live-row appointment-item sk-stack"><Copy /><Block /><Block shape="sk-button" /></div>),
   questionnaires: () => <div className="student-questionnaire-catalog">
     <Block shape="student-questionnaire-icon" />

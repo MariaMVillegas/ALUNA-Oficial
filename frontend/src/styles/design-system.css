@@ -243,6 +243,7 @@ img.avatar { object-fit: cover; }
   background: var(--color-lavender); animation: aluna-pulse 1.6s ease-in-out infinite;
 }
 @keyframes aluna-pulse { 50% { opacity: .45; } }
+.aluna-empty > .aluna-link-button { display: flex; margin-top: .5rem; }
 .aluna-empty { border: 1px dashed var(--color-line); border-radius: .875rem; padding: 1rem; background: var(--color-page); color: var(--color-muted); }
 .live-error, .live-success { display: flex; gap: .5rem; align-items: flex-start; }
 .live-error svg, .live-success svg { flex-shrink: 0; margin-top: .15rem; }
@@ -679,6 +680,10 @@ html[data-appearance="high"] .sk-block { border: 1px solid var(--color-line); }
     clip-path: inset(50%);
   }
   .account-manager .live-scroll tbody { display: block; }
+  /* At card widths, reserve a full contact card rather than four compressed rows. */
+  .account-manager .live-scroll tbody tr.sk-row:not(:first-child) { display: none; }
+  .account-manager .sk-row td:first-child .sk-block { height: 2.5rem; }
+  .account-manager .sk-row td:not(:first-child, :last-child) .sk-block { height: 1.6rem; }
   .account-manager .live-scroll tbody tr {
     display: grid;
     gap: .55rem;

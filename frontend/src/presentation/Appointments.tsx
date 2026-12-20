@@ -196,9 +196,10 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
           <input type="search" value={search} placeholder="Buscar por nombre o apellido…" onChange={(event) => setSearch(event.target.value)} />
         </label>
       </div>
-      <Feedback state={professionals} skeleton="people" />
+      <Feedback state={professionals} context="Profesionales" skeleton="people" />
       {professionals.data && <Empty items={matches}
-        message={people.length ? "No se encontraron profesionales con estos filtros." : "No hay profesionales disponibles."} />}
+        message="No hay profesionales disponibles." filteredMessage="No se encontraron profesionales con estos filtros."
+        reset={search || specialty ? () => { setSearch(""); setSpecialty(""); } : undefined} />}
       {!!matches.length && <ul className="booking-people-list">
         {matches.map((candidate) => {
           return <li className="booking-person" key={candidate.id}>
@@ -241,7 +242,7 @@ function Booking({ professional, setProfessional, slots, action, refresh, goUpco
 
       {step === 1 && <>
         <h3 ref={stepHeading} tabIndex={-1}>Elige un horario</h3>
-        <Feedback state={slots} skeleton="slots" />
+        <Feedback state={slots} context="Disponibilidad" skeleton="slots" />
         {!hours.length && nav?.previousField("Appointments.profileId") === professional && <Back />}
         {!!dates.size && <fieldset className="appointment-picker">
           <legend>Calendario de disponibilidad</legend>
@@ -375,7 +376,7 @@ export function Appointments({
     [page, search, status],
   );
   const [professional, setProfessional] = useViewState("Appointments.professional", "", true);
-  const slots = useLoad(() => dataService.slots(professional), [professional]);
+  const slots = useLoad(() => care ? Promise.resolve([]) : dataService.slots(professional), [care, professional]);
   const action = useAction();
   const [cancel, setCancel] = useState<Row | null>(null),
     [selected, setSelected] = useViewState<string | null>("Appointments.selected", null, true);
@@ -385,6 +386,9 @@ export function Appointments({
   const [viewingProfile, setViewingProfile] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt>();
   const tabRegion = useRef<HTMLDivElement>(null);
+  const clearFilters = search || status ? () => {
+    setQuery(""); setSearch(""); setStatus(""); setPage(1);
+  } : undefined;
   const isStudent = role === "student" && !care;
   const rows = list.data?.items ?? [];
   useEffect(() => {
@@ -475,14 +479,17 @@ export function Appointments({
       }}>
         <Tabs aria-label="Vistas de mis citas" variant="underline" ref={tabs} onActiveTabChange={setTab}>
           <TabItem active={tab === 0} title="Reservar cita" icon={CalendarPlus}>
+            {tab === 0 && list.error && <Feedback state={list} context="Historial de citas" />}
             <Booking professional={professional} setProfessional={setProfessional} slots={slots} action={action} onBooked={setReceipt} onProfileView={setViewingProfile} goUpcoming={() => showTab(1)} refresh={async () => {
               await list.reload();
             }} />
           </TabItem>
           <TabItem active={tab === 1} title="Próximas citas" icon={Clock}>
           <div className="student-appointment-stack">
-          <Feedback state={list} skeleton="upcoming" />
-          {next ? renderStudentCard(next, true) : list.data && <div className="student-appointment student-appointment-featured" role="status"><p>No tienes citas próximas.</p></div>}
+          <Feedback state={list} context="Citas" skeleton="upcoming" />
+          {next ? renderStudentCard(next, true) : list.data && <div className="student-appointment student-appointment-featured">
+            {clearFilters ? <Empty items={[]} filteredMessage="No hay citas con estos filtros." reset={clearFilters} /> : <p role="status">No tienes citas próximas.</p>}
+          </div>}
           <details className="disclosure-section">
             <summary>Otras citas {list.data && `(${others.length})`} <ChevronDown size={18} aria-hidden="true" /></summary>
             <div className="student-disclosure-body">
@@ -508,8 +515,9 @@ export function Appointments({
           </TabItem>
           <TabItem active={tab === 2} title="Historial" icon={History}>
           <Panel title="Historial de citas" className="student-appointment-stack">
-          <Feedback state={list} skeleton="appointments" />
-          <Empty items={list.data && rows} message="Todavía no tienes citas registradas." />
+          <Feedback state={list} context="Citas" skeleton="appointments" />
+          <Empty items={list.data && rows} message="Todavía no tienes citas registradas." filteredMessage="No hay citas con estos filtros."
+            reset={clearFilters} />
           {rows.map((item) => renderStudentCard(item))}
           {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
           <button type="button" onClick={refresh}>Actualizar</button>
@@ -564,8 +572,9 @@ export function Appointments({
             <button className="aluna-button-primary" disabled={action.busy}>Publicar horario</button>
           </form>
         )}
-        <Feedback state={list} skeleton="schedule" />
-        <Empty items={list.data && rows} message="Todavía no tienes citas registradas." />
+        <Feedback state={list} context="Citas" skeleton="schedule" />
+        <Empty items={list.data && rows} message="Todavía no tienes citas registradas." filteredMessage="No hay citas con estos filtros."
+            reset={clearFilters} />
         {rows.map((a) => (
           <article className="live-row appointment-item" key={a.id}>
             <div className="appointment-item-heading"><span className="aluna-icon-tile"><CalendarDays size={19} aria-hidden="true" /></span><strong translate="no">
@@ -608,17 +617,22 @@ export function Appointments({
         </button>
         {list.data && <Pagination page={list.data.page} pages={list.data.pages} total={list.data.total} onChange={setPage} />}
         {!care && role === "professional" && (
-          <details>
-            <summary>Horarios libres publicados</summary>
-            <Feedback state={slots} skeleton="summaries" />
-            {slots.data
-              ?.filter((s) => s.professional_id === currentUser?.id)
-              .map((s) => (
-                <p key={s.id}>
-                  {dateLabel(s.starts_at)} · {s.modality}
-                </p>
-              ))}
-          </details>
+          <>
+            {slots.error && <Feedback state={slots} context="Horarios libres publicados" />}
+            <details>
+              <summary>Horarios libres publicados</summary>
+              {!slots.error && <Feedback state={slots} context="Disponibilidad" skeleton="summaries" />}
+              {slots.data && !slots.error && !slots.loading && !slots.data.some(s => s.professional_id === currentUser?.id) &&
+                <Empty items={[]} message="No hay horarios disponibles." />}
+              {slots.data
+                ?.filter((s) => s.professional_id === currentUser?.id)
+                .map((s) => (
+                  <p key={s.id}>
+                    {dateLabel(s.starts_at)} · {s.modality}
+                  </p>
+                ))}
+            </details>
+          </>
         )}
       </Panel>}
 
@@ -704,8 +718,10 @@ export function Patients() {
       <Field label="Buscar paciente">
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
       </Field>
-      <Feedback state={data} skeleton="contacts" />
-      <Empty items={data.data && rows} />
+      <Feedback state={data} context="Pacientes" skeleton="contacts" />
+      <Empty items={data.data && rows} message="Todavía no tienes pacientes." filteredMessage="No hay pacientes con esta búsqueda."
+        reset={search ? () => { setQuery(""); setSearch(""); setPage(1); } : undefined} />
+      {data.data && !rows.length && !search && !data.error && <button type="button" disabled={data.loading} onClick={() => void data.reload()}>Actualizar</button>}
       {rows.map((u) => (
         <div className="live-row" key={u.id}>
           <strong>{u.name}</strong>

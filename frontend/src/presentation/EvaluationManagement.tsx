@@ -4,7 +4,7 @@ import { evaluationService as service, type Definition, type QueueItem, type Ver
 import { useLoad, useAction } from "../application/hooks";
 import { activities, dateLabel } from "../domain/models";
 import { AnswerList, evaluationTitle, fromJSON, when } from "./Questionnaires";
-import { Empty, Feedback, Field, Pagination, Panel, StatusBadge, useEditorGuard } from "./ui";
+import { Empty, Feedback, ReadFeedbackGroup, Field, Pagination, Panel, StatusBadge, useEditorGuard } from "./ui";
 
 const reviewStatus = { pending: "Pendiente de revisión", in_review: "En revisión", reviewed: "Revisada" };
 const versionStatus = { draft: "Borrador", validated: "Validado", published: "Publicado", inactive: "Inactivo" };
@@ -72,8 +72,9 @@ export function ProfessionalEvaluations() {
       <div className="live-actions"><Field label="Buscar evaluación"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
         <Field label="Estado"><select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Todos</option>
           {Object.entries(reviewStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div>
-      <Feedback state={queue} skeleton="records" />
-      {queue.data && <Empty items={rows} message="No hay evaluaciones autorizadas para este filtro." />}
+      <Feedback state={queue} context="Evaluaciones y seguimiento" skeleton="records" />
+      {queue.data && <Empty items={rows} message="Todavía no hay evaluaciones autorizadas." filteredMessage="No hay evaluaciones autorizadas para este filtro."
+        reset={search || filter ? () => { setQuery(""); setSearch(""); setFilter(""); setPage(1); } : undefined} />}
       {rows.map((row: QueueItem) => <article className="live-row evaluation-history" key={row.consent_id}>
         <strong translate="no">{row.name}</strong><span>{evaluationTitle(row)}</span><small>{when(row)}</small>
         <StatusBadge status={row.review_state === "reviewed" ? "completed" : "pending"} label={reviewStatus[row.review_state]} />
@@ -82,7 +83,7 @@ export function ProfessionalEvaluations() {
       {queue.data && <Pagination page={queue.data.page} pages={queue.data.pages} total={queue.data.total} onChange={setPage} />}
     </Panel>
     <Panel title="Validar cuestionarios">
-      <Feedback state={catalog} skeleton="summaries" /><Feedback state={action} />
+      <Feedback state={catalog} context="Validar cuestionarios" skeleton="summaries" /><Feedback state={action} />
       <Empty items={drafts ?? null} message="No hay cuestionarios por validar." />
       {drafts?.map((v) => <details key={v.id}><summary>{v.title} · {v.version}</summary><p>{v.description}</p>
         <ol className="evaluation-answers">{fromJSON(v.questions).map((q, i) => <li key={i}><strong>{q.text}</strong><p>{q.options?.join(" · ")}</p></li>)}</ol>
@@ -143,7 +144,7 @@ export function AdminEvaluations() {
     const timeout = window.setTimeout(() => setStudentSearch(studentQuery), 250);
     return () => window.clearTimeout(timeout);
   }, [studentQuery]);
-  return <>
+  return <ReadFeedbackGroup>
     <Panel title="Gestión de cuestionarios">
       <Feedback state={action} /><button onClick={() => open("new")}>Nuevo cuestionario</button>
       {guard.dialog}
@@ -151,7 +152,9 @@ export function AdminEvaluations() {
         save={async (input) => {
           if (await action.run(async () => { await service.version(input); await data.reload(); }, "Versión guardada para validación.")) edit(undefined);
         }} />}
-      <Feedback state={data} skeleton="records" />
+      <Feedback state={data} context="Cuestionarios" skeleton="records" />
+      {!result && students.error && <Feedback state={students} context="Usuario" />}
+      {!result && student && assignment.error && <Feedback state={assignment} context="Profesional" />}
       {result && <Empty items={result.catalog} message="Todavía no hay cuestionarios en el catálogo." />}
       {result?.catalog.map((v) => <article key={v.id} className="live-row evaluation-history">
         <strong>{v.title}</strong><small>{v.category} · {v.version}</small><StatusBadge status={v.state} label={versionStatus[v.state]} />
@@ -185,5 +188,5 @@ export function AdminEvaluations() {
       {result.stats ? <dl><dt>Personas participantes</dt><dd>{result.stats.participants}</dd><dt>Evaluaciones enviadas</dt><dd>{result.stats.submissions}</dd></dl>
         : <p>Los totales se muestran desde cinco personas participantes para proteger su privacidad.</p>}
     </Panel>}
-  </>;
+  </ReadFeedbackGroup>;
 }

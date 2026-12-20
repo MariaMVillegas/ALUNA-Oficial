@@ -70,8 +70,11 @@ export function useLoad<T>(
           setError("");
           setRetryable(false);
         }
-      } catch {
-        // Keep the last result and retry on the next tick.
+      } catch (e) {
+        if (request === version.current) {
+          setError((e as Error).message);
+          setRetryable(!(e instanceof HttpError) || e.retryable);
+        }
       } finally {
         if (request === version.current) loadingRequest.current = false;
       }
